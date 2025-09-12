@@ -42,7 +42,7 @@ class ExcelReader:
         从Excel模板中提取关键变量
         
         Returns:
-            包含客户编码、主题、开始号、总张数等的字典
+            包含客户编码、主题、开始号、总张数、中文名、客户编号等的字典
         """
         df = self.read_data()
         variables = {}
@@ -53,19 +53,23 @@ class ExcelReader:
             if len(df) > 2 and len(df.columns) > 0:
                 variables['customer_code'] = str(df.iloc[2, 0]) if pd.notna(df.iloc[2, 0]) else ''
             
-            # B3: 主题 (实际位置在第3行第1列，索引为2,1) - 只保留英文部分  
+            # B3: 主题字段处理 - 提取中文名和英文主题
             if len(df) > 2 and len(df.columns) > 1:
                 theme_full = str(df.iloc[2, 1]) if pd.notna(df.iloc[2, 1]) else ''
-                # 简单提取英文部分：删除中文字符、多余空格和连字符
-                import re
-                # 删除中文字符（Unicode范围）
-                english_only = re.sub(r'[\u4e00-\u9fff]', '', theme_full)
-                # 删除连字符
-                english_only = english_only.replace('-', '')
-                # 清理多余空格
-                english_only = re.sub(r'\s+', ' ', english_only).strip()
                 
+                import re
+                # 提取中文部分作为中文名
+                chinese_chars = re.findall(r'[\u4e00-\u9fff]+', theme_full)
+                variables['chinese_name'] = ''.join(chinese_chars) if chinese_chars else ''
+                
+                # 提取英文部分作为主题：删除中文字符、多余空格和连字符
+                english_only = re.sub(r'[\u4e00-\u9fff]', '', theme_full)
+                english_only = english_only.replace('-', '')
+                english_only = re.sub(r'\s+', ' ', english_only).strip()
                 variables['theme'] = english_only if english_only else theme_full
+            
+            # A3字段作为客户编号（与customer_code相同，但语义更明确）  
+            variables['customer_number'] = variables.get('customer_code', '')
             
             # 查找开始号：在B9或B10位置查找
             variables['start_number'] = '1'  # 默认值
@@ -100,6 +104,8 @@ class ExcelReader:
             variables.setdefault('theme', '')
             variables.setdefault('start_number', '1')
             variables.setdefault('total_sheets', 1)
+            variables.setdefault('chinese_name', '')
+            variables.setdefault('customer_number', '')
         
         return variables
     

@@ -118,6 +118,10 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
     start_number = excel_variables.get('start_number', '1')
     total_cards = excel_variables.get('total_sheets', 1)
     
+    # 提取中文名和客户编号
+    chinese_name = excel_variables.get('chinese_name', '')
+    customer_number = excel_variables.get('customer_number', customer_code)
+    
     # 提取额外参数
     if additional_inputs:
         sheets_per_box = additional_inputs.get('sheets_per_box', 2850)
@@ -186,14 +190,24 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
                 # 每小箱有多盒的情况  
                 serial_range = f"{serial_prefix}{start_box_num:05d}-{serial_prefix}{end_box_num:05d}"
             
-            pages.append(CasePage(index=case_idx*2 + 1, elements=[
+            # 为第一页添加中文名和客户编号
+            elements = [
                 CaseElement(role="item", content="Paper Cards"),
                 CaseElement(role="theme", content=theme),
                 CaseElement(role="quantity", content=f"{small_case_quantity}PCS"),
                 CaseElement(role="serial_range", content=serial_range),
                 CaseElement(role="carton_no", content=f"{case_idx + 1}/{total_small_cases}"),
                 CaseElement(role="remark", content=customer_code)
-            ]))
+            ]
+            
+            # 第一页添加中文名和客户编号
+            if case_idx == 0:
+                elements.extend([
+                    CaseElement(role="chinese_name", content=chinese_name),
+                    CaseElement(role="customer_number", content=customer_number)
+                ])
+            
+            pages.append(CasePage(index=case_idx*2 + 1, elements=elements))
         
         # 大箱标: 多个小箱范围
         for large_case_idx in range(total_large_cases):
@@ -246,14 +260,24 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
                 # carton_no: 双层循环格式
                 carton_no = f"{parent_num}-{child_num}"
                 
-                pages.append(CasePage(index=large_case_idx*small_cases_per_large_case + small_case_idx + 1, elements=[
+                # 创建元素列表
+                elements = [
                     CaseElement(role="item", content="Paper Cards"),
                     CaseElement(role="theme", content=f"{theme} (chip)"),
                     CaseElement(role="quantity", content=f"{small_quantity}PCS"),
                     CaseElement(role="serial_range", content=f"{multi_serial}-{multi_serial}"),
                     CaseElement(role="carton_no", content=carton_no),
                     CaseElement(role="remark", content=customer_code)
-                ]))
+                ]
+                
+                # 第一页添加中文名和客户编号
+                if large_case_idx == 0 and small_case_idx == 0:
+                    elements.extend([
+                        CaseElement(role="chinese_name", content=chinese_name),
+                        CaseElement(role="customer_number", content=customer_number)
+                    ])
+                
+                pages.append(CasePage(index=large_case_idx*small_cases_per_large_case + small_case_idx + 1, elements=elements))
         
         # 大箱标: 跨范围，多级格式
         for large_case_idx in range(total_large_cases):
@@ -296,14 +320,24 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
             # 套盒模式：一套=一小箱，所以就是每套张数
             small_quantity = cards_per_set
             
-            pages.append(CasePage(index=case_idx*2 + 1, elements=[
+            # 创建元素列表
+            elements = [
                 CaseElement(role="item", content="Paper Cards"),
                 CaseElement(role="theme", content=theme),
                 CaseElement(role="quantity", content=f"{small_quantity}PCS"),
                 CaseElement(role="serial_range", content=f"{start_serial}-{end_serial}"),
                 CaseElement(role="carton_no", content=f"{case_idx + 1:02d}"),
                 CaseElement(role="remark", content=customer_code)
-            ]))
+            ]
+            
+            # 第一页添加中文名和客户编号
+            if case_idx == 0:
+                elements.extend([
+                    CaseElement(role="chinese_name", content=chinese_name),
+                    CaseElement(role="customer_number", content=customer_number)
+                ])
+            
+            pages.append(CasePage(index=case_idx*2 + 1, elements=elements))
         
         # 大箱标: 跨套多级范围 (7560PCS, JAW01037-01-JAW01038-06, 37-38)
         for large_case_idx in range(total_large_cases):
@@ -498,7 +532,10 @@ def render_case_template_to_pdf(template, output_path):
         "quantity": CaseStyle(font_family="MicrosoftYaHei", font_weight="bold", font_size=16, x_align="center"),
         "serial_range": CaseStyle(font_family="MicrosoftYaHei", font_size=14, x_align="center"),
         "carton_no": CaseStyle(font_family="MicrosoftYaHei", font_weight="bold", font_size=16, x_align="center"),
-        "remark": CaseStyle(font_family="MicrosoftYaHei", font_size=14, x_align="center")
+        "remark": CaseStyle(font_family="MicrosoftYaHei", font_size=14, x_align="center"),
+        # 新增样式：中文名和客户编号（将显示在第一页的额外区域）
+        "chinese_name": CaseStyle(font_family="MicrosoftYaHei", font_weight="bold", font_size=16, x_align="center"),
+        "customer_number": CaseStyle(font_family="Helvetica-Bold", font_weight="bold", font_size=14, x_align="center")
     }
     
     for page in template.pages:
@@ -621,6 +658,27 @@ def render_case_template_to_pdf(template, output_path):
         remark_baseline_y = current_y + row_heights[5] / 2 - 2  # 单元格中心稍微下移2点作为基线
         text_height, did_wrap = draw_smart_text(c, remark_content, remark_area_x, remark_baseline_y, 
                        remark_area_width, row_heights[5] - 6, "Helvetica-Bold", 10, "center")
+        
+        # 检查是否为第一页，如果有中文名和客户编号字段，则在表格外绘制
+        chinese_name = elements_dict.get("chinese_name", "")
+        customer_number = elements_dict.get("customer_number", "")
+        
+        if chinese_name or customer_number:
+            # 在表格下方绘制额外信息
+            extra_y = table_y - 10  # 表格下方10点位置
+            
+            if chinese_name:
+                c.setFont("MicrosoftYaHei", 14)
+                text_width = c.stringWidth(f"中文名: {chinese_name}", "MicrosoftYaHei", 14)
+                chinese_x = table_x + (table_width - text_width) / 2  # 居中对齐
+                c.drawString(chinese_x, extra_y, f"中文名: {chinese_name}")
+                extra_y -= 20
+                
+            if customer_number:
+                c.setFont("Helvetica-Bold", 12)
+                text_width = c.stringWidth(f"客户编号: {customer_number}", "Helvetica-Bold", 12)
+                customer_x = table_x + (table_width - text_width) / 2  # 居中对齐  
+                c.drawString(customer_x, extra_y, f"客户编号: {customer_number}")
         
         c.showPage()
     

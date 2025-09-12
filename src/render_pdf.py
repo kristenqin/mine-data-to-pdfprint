@@ -401,10 +401,19 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
 
     if template_mode == "game_info":
         # ===================================================
-        # 游戏信息模式：每页显示Game title + Ticket count + Serial
+        # 游戏信息模式：首页显示中文名+客户编号，其他页显示Game title + Ticket count + Serial
         # ===================================================
-        pages = []
-        # TODO 这里首页显示Game title的中文字段值 + Ticket count空 + Serial空
+        # 提取中文名和客户编号
+        chinese_name = excel_variables.get('chinese_name', '')
+        customer_number = excel_variables.get('customer_number', customer_code)
+        
+        # 添加首页，显示中文名和客户编号
+        pages = [
+            Page(index=0, elements=[
+                Element(role="chinese_name", content=chinese_name),        # 中文名
+                Element(role="customer_number", content=customer_number)   # 客户编号
+            ])
+        ]
         # 检查是否应该使用多级编号
         package_mode = additional_inputs.get('package_mode', 'regular') if additional_inputs else 'regular'
         should_use_multi_level = (
@@ -418,7 +427,7 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
             # 盒标按每个盒子逐一生成，多级序列号格式
             # 序列号格式：JAW01001-01, JAW01001-02, JAW01002-01...
             # =====================================================
-            page_index = 1
+            page_index = 1  # 从1开始，因为index=0是首页
             small_case_num = start_num
             boxes_generated = 0
             cards_per_box = additional_inputs.get('sheets_per_box', total_cards) if additional_inputs else total_cards
@@ -483,7 +492,7 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
                 serial_num = start_num + i
                 serial = f"{serial_prefix}{serial_num:05d}"  # 单级序列号 JAW01001
                 
-                pages.append(Page(index=i+1, elements=[
+                pages.append(Page(index=i+1, elements=[  # i+1 because index=0 is first page
                     Element(role="game_title", content=f"Game title: {theme}"),        # Game title: JAWS
                     Element(role="ticket_count", content=f"Ticket count: {cards_per_box}"), # Ticket count: 3780
                     Element(role="serial_number", content=f"Serial: {serial}")         # Serial: JAW01001
@@ -492,11 +501,17 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
         # ===================================================  
         # 常规信息模式：首页显示客户+主题，其他页显示主题+序列号
         # ===================================================
+        # 提取中文名和客户编号
+        chinese_name = excel_variables.get('chinese_name', '')
+        customer_number = excel_variables.get('customer_number', customer_code)
+        
         pages = [
-            # 首页显示客户信息和主题（所有常规模式共用）
+            # 首页显示客户编号、中文名和主题（所有常规模式共用）
             Page(index=0, elements=[
-                Element(role="customer_info", content=customer_code),  # 14KH0095
-                Element(role="theme_info", content=theme)              # JAWS
+                Element(role="customer_number", content=customer_number),  # 客户编号
+                Element(role="chinese_name", content=chinese_name),        # 中文名  
+                Element(role="customer_info", content=customer_code),      # 14KH0095 (保持兼容性)
+                Element(role="theme_info", content=theme)                  # JAWS
             ])
         ]
         
@@ -627,6 +642,22 @@ def generate_pdf_from_excel(excel_path, output_path, additional_inputs=None, tem
     # 3. 根据模板模式创建样式集
     if template_mode == "game_info":
         style_set = {
+            # 首页样式：中文名和客户编号
+            "chinese_name": Style(
+                font_family="MicrosoftYaHei",  # 使用中文字体
+                font_weight="bold", 
+                font_size_pt=20,  # 中文名字体较大
+                x_align="center", 
+                y_top_pt=95   # 上部位置
+            ),
+            "customer_number": Style(
+                font_family="Helvetica-Bold",  # 客户编号用英文字体
+                font_weight="bold", 
+                font_size_pt=16,  
+                x_align="center", 
+                y_top_pt=60   # 下部位置
+            ),
+            # 其他页样式：游戏信息
             "game_title": Style(
                 font_family="Helvetica-Bold",  # 使用粗黑体字体
                 font_weight="bold", 
@@ -651,20 +682,36 @@ def generate_pdf_from_excel(excel_path, output_path, additional_inputs=None, tem
         }
     else:
         style_set = {
+            # 首页样式：客户编号、中文名等
+            "customer_number": Style(
+                font_family="Helvetica-Bold",  # 客户编号用英文字体
+                font_weight="bold", 
+                font_size_pt=16,  
+                x_align="center", 
+                y_top_pt=120  # 最上面位置
+            ),
+            "chinese_name": Style(
+                font_family="MicrosoftYaHei",  # 使用中文字体
+                font_weight="bold", 
+                font_size_pt=20,  # 中文名字体较大
+                x_align="center", 
+                y_top_pt=95   # 上半部分位置
+            ),
             "customer_info": Style(
-                font_family="Helvetica-Bold",  # 使用粗黑体字体
+                font_family="Helvetica-Bold",  # 使用粗黑体字体 (保持兼容性)
                 font_weight="bold", 
                 font_size_pt=16,  # 增大字体匹配PDF显示效果
                 x_align="center", 
-                y_top_pt=110  # 上半部分位置 (页面高度约142点)
+                y_top_pt=70   # 中部位置
             ),
             "theme_info": Style(
                 font_family="Helvetica-Bold",  # 使用粗黑体字体匹配第二张图效果
                 font_weight="bold", 
                 font_size_pt=20,  # 适度减小字体避免重叠
                 x_align="center", 
-                y_top_pt=95   # 调整到更高位置
+                y_top_pt=40   # 底部位置
             ),
+            # 其他页样式
             "serial_number": Style(
                 font_family="Helvetica-Bold", 
                 font_weight="bold", 
