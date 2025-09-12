@@ -94,12 +94,26 @@ class ExcelReader:
                 else:
                     variables['total_sheets'] = 1
                     
+            # G3: 分盒张数 (实际位置在第3行第6列，索引为2,6)
+            if len(df) > 2 and len(df.columns) > 6:
+                box_count_val = df.iloc[2, 6]
+                if pd.notna(box_count_val):
+                    # 提取数字部分
+                    import re
+                    numbers = re.findall(r'\d+', str(box_count_val))
+                    variables['box_count'] = int(numbers[0]) if numbers else 100
+                else:
+                    variables['box_count'] = 100
+            else:
+                variables['box_count'] = 100
+                    
         except (IndexError, ValueError) as e:
             # 如果读取失败，设置默认值
             variables.setdefault('customer_code', '')
             variables.setdefault('theme', '')
             variables.setdefault('start_number', '1')
             variables.setdefault('total_sheets', 1)
+            variables.setdefault('box_count', 100)
         
         return variables
     

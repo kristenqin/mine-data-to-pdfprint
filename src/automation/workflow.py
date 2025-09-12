@@ -87,6 +87,10 @@ class AutomatedWorkflow:
             # 检测包装模式
             packaging_mode = reader.detect_packaging_mode()
             
+            # 使用Excel中提取的box_count来覆盖配置中的box_quantity
+            if 'box_count' in variables:
+                config.box_quantity = variables['box_count']
+            
             # 处理数据
             processor = DataProcessor()
             processed_data = processor.process_for_packaging_mode(

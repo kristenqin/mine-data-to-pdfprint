@@ -32,8 +32,8 @@ def cli():
               help='输入Excel文件路径', 
               type=click.Path(exists=True))
 @click.option('--box-quantity', '-b', 
-              type=int, default=100,
-              help='分盒张数 (默认: 100)')
+              type=int, default=None,
+              help='分盒张数 (如果未指定，将从Excel自动提取)')
 @click.option('--set-quantity', '-s', 
               type=int, default=6,
               help='分套张数，仅套盒模式使用 (默认: 6)')
@@ -46,8 +46,10 @@ def cli():
 @click.option('--output', '-o', 'output_dir', 
               help='输出目录路径', 
               type=click.Path())
+@click.option('--interactive', is_flag=True,
+              help='交互模式，允许确认或修改提取的数据')
 def process(input_file, box_quantity, set_quantity, small_box_capacity, 
-           large_box_capacity, output_dir):
+           large_box_capacity, output_dir, interactive):
     """
     处理单个Excel文件并生成PDF标签
     """
@@ -59,9 +61,43 @@ def process(input_file, box_quantity, set_quantity, small_box_capacity,
         return
     
     try:
+        # 先读取Excel文件获取提取的数据
+        reader = ExcelReader(input_file)
+        variables = reader.extract_template_variables()
+        extracted_box_count = variables.get('box_count', 100)
+        
+        # 决定使用哪个box_quantity值
+        final_box_quantity = box_quantity if box_quantity is not None else extracted_box_count
+        
+        # 显示提取的信息
+        click.echo("📋 从Excel提取的信息:")
+        click.echo(f"   客户编码: {variables.get('customer_code', 'N/A')}")
+        click.echo(f"   主题: {variables.get('theme', 'N/A')}")
+        click.echo(f"   开始号: {variables.get('start_number', 'N/A')}")
+        click.echo(f"   总张数: {variables.get('total_sheets', 'N/A')}")
+        click.echo(f"   分盒张数: {extracted_box_count}")
+        
+        # 交互模式：允许用户修改提取的数据
+        if interactive or box_quantity is None:
+            if box_quantity is None:
+                click.echo(f"\n📦 将使用从Excel提取的分盒张数: {extracted_box_count}")
+                if click.confirm("是否要修改这个值？"):
+                    new_box_count = click.prompt("请输入新的分盒张数", type=int, default=extracted_box_count)
+                    final_box_quantity = new_box_count
+                    click.echo(f"✅ 分盒张数已更新为: {final_box_quantity}")
+            elif interactive:
+                click.echo(f"\n⚙️  当前配置:")
+                click.echo(f"   分盒张数: {final_box_quantity} (命令行指定)")
+                click.echo(f"   提取值: {extracted_box_count} (Excel提取)")
+                if click.confirm("是否要使用Excel提取的值？"):
+                    final_box_quantity = extracted_box_count
+                elif click.confirm("是否要修改分盒张数？"):
+                    new_box_count = click.prompt("请输入分盒张数", type=int, default=final_box_quantity)
+                    final_box_quantity = new_box_count
+        
         # 创建配置
         config = PackagingConfig(
-            box_quantity=box_quantity,
+            box_quantity=final_box_quantity,
             set_quantity=set_quantity,
             small_box_capacity=small_box_capacity,
             large_box_capacity=large_box_capacity
@@ -98,8 +134,8 @@ def process(input_file, box_quantity, set_quantity, small_box_capacity,
 
 @cli.command()
 @click.option('--box-quantity', '-b', 
-              type=int, default=100,
-              help='分盒张数 (默认: 100)')
+              type=int, default=None,
+              help='分盒张数 (如果未指定，将从每个Excel文件自动提取)')
 @click.option('--set-quantity', '-s', 
               type=int, default=6,
               help='分套张数，仅套盒模式使用 (默认: 6)')
@@ -120,9 +156,9 @@ def batch(box_quantity, set_quantity, small_box_capacity,
     click.echo("🚀 开始批量处理...")
     
     try:
-        # 创建配置
+        # 创建基础配置
         config = PackagingConfig(
-            box_quantity=box_quantity,
+            box_quantity=box_quantity if box_quantity is not None else 100,  # 临时值，将被每个文件覆盖
             set_quantity=set_quantity,
             small_box_capacity=small_box_capacity,
             large_box_capacity=large_box_capacity
@@ -135,7 +171,10 @@ def batch(box_quantity, set_quantity, small_box_capacity,
         
         # 显示配置信息
         click.echo("⚙️  处理配置:")
-        click.echo(f"   分盒张数: {config.box_quantity}")
+        if box_quantity is None:
+            click.echo(f"   分盒张数: 自动从Excel提取")
+        else:
+            click.echo(f"   分盒张数: {config.box_quantity} (固定值)")
         click.echo(f"   分套张数: {config.set_quantity}")
         click.echo(f"   小箱容量: {config.small_box_capacity}")
         click.echo(f"   大箱容量: {config.large_box_capacity}")
@@ -192,6 +231,8 @@ def analyze(excel_file):
         click.echo(f"   客户编码: {variables.get('customer_code', 'N/A')}")
         click.echo(f"   主题: {variables.get('theme', 'N/A')}")
         click.echo(f"   开始号: {variables.get('start_number', 'N/A')}")
+        click.echo(f"   总张数: {variables.get('total_sheets', 'N/A')}")
+        click.echo(f"   分盒张数: {variables.get('box_count', 'N/A')}")
         click.echo(f"   包装模式: {packaging_mode}")
         
         # 显示包装模式说明
