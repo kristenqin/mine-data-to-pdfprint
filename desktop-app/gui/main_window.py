@@ -88,7 +88,7 @@ class PDFLabelGeneratorApp:
         title_label.grid(row=0, column=0, pady=(0, 20))
         
         # 进度条
-        self.progress_bar = ProgressBar(self.main_frame, self.total_steps)
+        self.progress_bar = ProgressBar(self.main_frame, self.total_steps, self.on_progress_step_click)
         self.progress_bar.frame.grid(row=1, column=0, sticky=(tk.W, tk.E), pady=(0, 20))
         
         # 内容区域
@@ -206,6 +206,17 @@ class PDFLabelGeneratorApp:
             generate_step.start_generation()
         except Exception as e:
             messagebox.showerror("生成错误", f"生成PDF时发生错误：{str(e)}")
+    
+    def on_progress_step_click(self, step_index):
+        """处理进度条步骤点击事件
+        
+        Args:
+            step_index: 被点击的步骤索引
+        """
+        # 只允许跳转到已完成的步骤或当前步骤
+        if step_index <= self.current_step:
+            self.current_step = step_index
+            self.show_current_step()
     
     def run(self):
         """运行应用程序"""

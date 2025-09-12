@@ -11,17 +11,19 @@ from tkinter import ttk
 class ProgressBar:
     """步骤进度条组件"""
     
-    def __init__(self, parent, total_steps=5):
+    def __init__(self, parent, total_steps=5, on_step_click=None):
         """初始化进度条
         
         Args:
             parent: 父容器
             total_steps: 总步骤数
+            on_step_click: 步骤点击回调函数，接收步骤索引作为参数
         """
         self.parent = parent
         self.total_steps = total_steps
         self.current_step = 0
         self.step_titles = [f"步骤 {i+1}" for i in range(total_steps)]
+        self.on_step_click = on_step_click
         
         self.setup_ui()
     
@@ -80,6 +82,12 @@ class ProgressBar:
             
             circle = circle_canvas.create_oval(2, 2, 28, 28, outline='#cccccc', fill='white', width=2)
             number = circle_canvas.create_text(15, 15, text=str(i+1), font=("Arial", 10, "bold"), fill='#666666')
+            
+            # 绑定点击事件
+            step_index = i  # 捕获当前循环的索引
+            circle_canvas.bind("<Button-1>", lambda e, idx=step_index: self.on_circle_click(idx))
+            circle_canvas.bind("<Enter>", lambda e, canvas=circle_canvas, idx=step_index: self.on_circle_enter(canvas, idx))
+            circle_canvas.bind("<Leave>", lambda e, canvas=circle_canvas, idx=step_index: self.on_circle_leave(canvas, idx))
             
             self.step_indicators.append((circle_canvas, circle, number))
             
@@ -154,3 +162,47 @@ class ProgressBar:
             else:
                 # 未完成的连接线 - 灰色
                 line_canvas.itemconfig(line, fill='#cccccc')
+        
+        # 更新鼠标指针样式
+        self.update_cursor_style()
+    
+    def on_circle_click(self, step_index):
+        """处理步骤圆圈点击事件
+        
+        Args:
+            step_index: 被点击的步骤索引
+        """
+        # 只有已完成的步骤和当前步骤可以点击
+        if step_index <= self.current_step and self.on_step_click:
+            self.on_step_click(step_index)
+    
+    def on_circle_enter(self, canvas, step_index):
+        """鼠标进入步骤圆圈时的处理
+        
+        Args:
+            canvas: 画布对象
+            step_index: 步骤索引
+        """
+        if step_index <= self.current_step:
+            canvas.config(cursor="hand2")
+        else:
+            canvas.config(cursor="")
+    
+    def on_circle_leave(self, canvas, step_index):
+        """鼠标离开步骤圆圈时的处理
+        
+        Args:
+            canvas: 画布对象
+            step_index: 步骤索引
+        """
+        canvas.config(cursor="")
+    
+    def update_cursor_style(self):
+        """更新所有步骤圆圈的鼠标指针样式"""
+        for i, (canvas, circle, number) in enumerate(self.step_indicators):
+            if i <= self.current_step:
+                # 可点击的步骤显示手型指针
+                canvas.bind("<Enter>", lambda e, canvas=canvas, idx=i: self.on_circle_enter(canvas, idx))
+            else:
+                # 不可点击的步骤显示默认指针
+                canvas.bind("<Enter>", lambda e, canvas=canvas, idx=i: self.on_circle_enter(canvas, idx))
