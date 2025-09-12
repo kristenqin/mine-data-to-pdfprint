@@ -86,6 +86,12 @@ class AppData:
     
     def is_label_template_valid(self) -> bool:
         """检查标签模板是否有效"""
+        # 在分盒和分箱模式下，自动使用regular模板
+        if self.package_mode in ['separate', 'set']:
+            if not self.label_template:
+                self.label_template = 'regular'
+            return True
+        
         return self.label_template in ['regular', 'game']
     
     def get_validation_errors(self) -> list:
@@ -102,7 +108,9 @@ class AppData:
             errors.append("请输入有效的包装参数")
         
         if not self.is_label_template_valid():
-            errors.append("请选择标签模板")
+            # 在自动模式下不显示模板选择错误
+            if self.package_mode not in ['separate', 'set']:
+                errors.append("请选择标签模板")
         
         return errors
     

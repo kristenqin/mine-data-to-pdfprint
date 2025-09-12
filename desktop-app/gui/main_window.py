@@ -178,7 +178,14 @@ class PDFLabelGeneratorApp:
     def prev_step(self):
         """上一步"""
         if self.current_step > 0:
-            self.current_step -= 1
+            prev_step = self.current_step - 1
+            
+            # 检查是否需要跳过模板选择步骤
+            if (self.current_step == 4 and  # 从生成结果步骤返回
+                self.app_data.package_mode in ['separate', 'set']):
+                prev_step = 2  # 直接跳到参数输入步骤
+            
+            self.current_step = prev_step
             self.show_current_step()
     
     def next_step(self):
@@ -192,7 +199,16 @@ class PDFLabelGeneratorApp:
         current_step_obj.save_data()
         
         if self.current_step < len(self.steps) - 1:
-            self.current_step += 1
+            next_step = self.current_step + 1
+            
+            # 检查是否需要跳过模板选择步骤
+            if (next_step == 3 and  # 模板选择是第4步（索引3）
+                self.app_data.package_mode in ['separate', 'set']):
+                # 自动设置为regular模板并跳过模板选择步骤
+                self.app_data.label_template = 'regular'
+                next_step = 4  # 直接跳到生成结果步骤
+            
+            self.current_step = next_step
             self.show_current_step()
         else:
             # 最后一步，开始生成PDF

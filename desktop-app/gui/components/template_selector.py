@@ -19,16 +19,27 @@ class TemplateSelectorStep(BaseStep):
     
     def setup_content(self):
         """设置步骤具体内容"""
+        # 检查是否是自动模式
+        is_auto_mode = self.app_data.package_mode in ['separate', 'set']
+        
         # 说明文本
+        if is_auto_mode:
+            info_text = f"在{self.app_data.get_package_mode_display_name()}下，系统已自动使用Regular模板生成盒标，箱标将根据包装模式自动配套生成"
+        else:
+            info_text = "请选择盒标的呈现效果，箱标将根据包装模式自动配套生成"
+        
         info_label = tk.Label(
             self.content_frame, 
-            text="请选择盒标的呈现效果，箱标将根据包装模式自动配套生成",
+            text=info_text,
             font=("Arial", 11)
         )
         info_label.pack(pady=(0, 20))
         
         # 模板选择区域
-        templates_frame = ttk.LabelFrame(self.content_frame, text="盒标模板", padding=20)
+        if is_auto_mode:
+            templates_frame = ttk.LabelFrame(self.content_frame, text="自动选择的盒标模板", padding=20)
+        else:
+            templates_frame = ttk.LabelFrame(self.content_frame, text="盒标模板", padding=20)
         templates_frame.pack(fill=tk.X, pady=(0, 20))
         
         # 模板选项
@@ -49,23 +60,24 @@ class TemplateSelectorStep(BaseStep):
             }
         ]
         
-        for template in templates:
-            # 模板选择容器
-            template_frame = ttk.Frame(templates_frame)
-            template_frame.pack(fill=tk.X, pady=(0, 20))
+        if is_auto_mode:
+            # 显示自动选择的模板信息
+            auto_template = next(t for t in templates if t['value'] == 'regular')
             
-            # 单选按钮
-            radio_btn = ttk.Radiobutton(
-                template_frame,
-                text=template['title'],
-                variable=self.template_var,
-                value=template['value'],
-                command=self.on_template_change
+            auto_frame = ttk.Frame(templates_frame)
+            auto_frame.pack(fill=tk.X, pady=(0, 20))
+            
+            # 显示选中的模板
+            selected_label = tk.Label(
+                auto_frame,
+                text=f"✓ {auto_template['title']} (自动选择)",
+                font=("Arial", 12, "bold"),
+                foreground='#2d8f2d'
             )
-            radio_btn.pack(anchor=tk.W)
+            selected_label.pack(anchor=tk.W)
             
-            # 描述和内容
-            desc_frame = ttk.Frame(template_frame)
+            # 模板说明
+            desc_frame = ttk.Frame(auto_frame)
             desc_frame.pack(fill=tk.X, padx=(20, 0), pady=(8, 0))
             
             # 左侧：描述和内容格式
@@ -74,7 +86,7 @@ class TemplateSelectorStep(BaseStep):
             
             desc_label = tk.Label(
                 left_frame,
-                text=template['description'],
+                text=auto_template['description'],
                 font=("Arial", 10),
                 foreground='#666666'
             )
@@ -82,7 +94,7 @@ class TemplateSelectorStep(BaseStep):
             
             content_label = tk.Label(
                 left_frame,
-                text=template['content'],
+                text=auto_template['content'],
                 font=("Arial", 10),
                 foreground='#444444'
             )
@@ -97,14 +109,73 @@ class TemplateSelectorStep(BaseStep):
             
             example_label = tk.Label(
                 example_frame,
-                text=template['example'],
+                text=auto_template['example'],
                 font=("Courier", 9),
                 foreground='#333333',
-                background='#f8f8f8',
+                background='#f0f8f0',
                 relief='solid',
                 borderwidth=1
             )
             example_label.pack()
+            
+        else:
+            # 显示所有模板选项
+            for template in templates:
+                # 模板选择容器
+                template_frame = ttk.Frame(templates_frame)
+                template_frame.pack(fill=tk.X, pady=(0, 20))
+                
+                # 单选按钮
+                radio_btn = ttk.Radiobutton(
+                    template_frame,
+                    text=template['title'],
+                    variable=self.template_var,
+                    value=template['value'],
+                    command=self.on_template_change
+                )
+                radio_btn.pack(anchor=tk.W)
+                
+                # 描述和内容
+                desc_frame = ttk.Frame(template_frame)
+                desc_frame.pack(fill=tk.X, padx=(20, 0), pady=(8, 0))
+                
+                # 左侧：描述和内容格式
+                left_frame = ttk.Frame(desc_frame)
+                left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+                
+                desc_label = tk.Label(
+                    left_frame,
+                    text=template['description'],
+                    font=("Arial", 10),
+                    foreground='#666666'
+                )
+                desc_label.pack(anchor=tk.W)
+                
+                content_label = tk.Label(
+                    left_frame,
+                    text=template['content'],
+                    font=("Arial", 10),
+                    foreground='#444444'
+                )
+                content_label.pack(anchor=tk.W, pady=(5, 0))
+                
+                # 右侧：示例预览
+                right_frame = ttk.Frame(desc_frame)
+                right_frame.pack(side=tk.RIGHT, padx=(20, 0))
+                
+                example_frame = ttk.LabelFrame(right_frame, text="预览", padding=10)
+                example_frame.pack()
+                
+                example_label = tk.Label(
+                    example_frame,
+                    text=template['example'],
+                    font=("Courier", 9),
+                    foreground='#333333',
+                    background='#f8f8f8',
+                    relief='solid',
+                    borderwidth=1
+                )
+                example_label.pack()
         
         # 配置摘要区域
         summary_frame = ttk.LabelFrame(self.content_frame, text="配置摘要", padding=15)
@@ -123,8 +194,13 @@ class TemplateSelectorStep(BaseStep):
         # 绑定变量变化事件
         self.template_var.trace_add('write', self.update_summary)
         
-        # 默认选择第一个模板
-        self.template_var.set('regular')
+        # 设置默认模板
+        if is_auto_mode:
+            # 在分盒和分箱模式下自动选择regular模板
+            self.template_var.set('regular')
+        else:
+            # 在常规模式下默认选择第一个模板
+            self.template_var.set('regular')
         self.update_summary()
     
     def on_template_change(self):
@@ -204,6 +280,11 @@ class TemplateSelectorStep(BaseStep):
     
     def validate(self) -> bool:
         """验证模板选择"""
+        # 在自动模式下，不需要用户选择，直接通过
+        if self.app_data.package_mode in ['separate', 'set']:
+            self.template_var.set('regular')  # 确保设置为regular
+            return True
+        
         template = self.template_var.get()
         
         if not template:
@@ -223,6 +304,11 @@ class TemplateSelectorStep(BaseStep):
     def on_show(self):
         """当步骤显示时调用"""
         super().on_show()
+        
+        # 在自动模式下，自动设置regular模板
+        if self.app_data.package_mode in ['separate', 'set']:
+            self.template_var.set('regular')
+            self.app_data.label_template = 'regular'
         
         # 更新摘要显示
         self.update_summary()
