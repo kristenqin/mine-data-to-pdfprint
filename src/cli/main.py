@@ -43,11 +43,14 @@ def cli():
 @click.option('--large-box-capacity', 
               type=int, default=2,
               help='大箱内的小箱数 (默认: 2)')
+@click.option('--no-box-labels', 
+              is_flag=True, default=False,
+              help='不生成盒标，只生成箱标 (默认: False)')
 @click.option('--output', '-o', 'output_dir', 
               help='输出目录路径', 
               type=click.Path())
 def process(input_file, box_quantity, set_quantity, small_box_capacity, 
-           large_box_capacity, output_dir):
+           large_box_capacity, no_box_labels, output_dir):
     """
     处理单个Excel文件并生成PDF标签
     """
@@ -73,7 +76,7 @@ def process(input_file, box_quantity, set_quantity, small_box_capacity,
             workflow.output_dir = Path(output_dir)
         
         # 处理文件
-        result = workflow.process_single_file(Path(input_file), config)
+        result = workflow.process_single_file(Path(input_file), config, skip_box_labels=no_box_labels)
         
         if result['status'] == 'success':
             click.echo("✅ 处理成功!")
@@ -109,11 +112,14 @@ def process(input_file, box_quantity, set_quantity, small_box_capacity,
 @click.option('--large-box-capacity', 
               type=int, default=2,
               help='大箱内的小箱数 (默认: 2)')
+@click.option('--no-box-labels', 
+              is_flag=True, default=False,
+              help='不生成盒标，只生成箱标 (默认: False)')
 @click.option('--output', '-o', 'output_dir', 
               help='输出目录路径', 
               type=click.Path())
 def batch(box_quantity, set_quantity, small_box_capacity, 
-         large_box_capacity, output_dir):
+         large_box_capacity, no_box_labels, output_dir):
     """
     批量处理所有模板目录中的Excel文件
     """
@@ -142,7 +148,7 @@ def batch(box_quantity, set_quantity, small_box_capacity,
         click.echo()
         
         # 批量处理
-        results = workflow.batch_process_all_templates(config)
+        results = workflow.batch_process_all_templates(config, skip_box_labels=no_box_labels)
         
         # 生成报告
         report = workflow.generate_processing_report(results)

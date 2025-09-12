@@ -151,22 +151,31 @@ class GenerateResultStep(BaseStep):
             if not os.path.exists(output_dir):
                 os.makedirs(output_dir)
             
-            self.root.after(0, lambda: self.update_status("正在生成盒标PDF...", 30))
+            # 准备结果文件列表
+            result_files = []
+            progress_step = 50 if self.app_data.skip_box_labels else 30
             
-            # 生成盒标
-            box_pdf_path = os.path.join(output_dir, box_name)
-            self._generate_box_labels(box_pdf_path)
+            # 条件生成盒标
+            if not self.app_data.skip_box_labels:
+                self.root.after(0, lambda: self.update_status("正在生成盒标PDF...", progress_step))
+                
+                box_pdf_path = os.path.join(output_dir, box_name)
+                self._generate_box_labels(box_pdf_path)
+                result_files.append(box_pdf_path)
+                
+                self.root.after(0, lambda: self.update_status("正在生成箱标PDF...", 70))
+            else:
+                self.root.after(0, lambda: self.update_status("跳过盒标生成，正在生成箱标PDF...", progress_step))
             
-            self.root.after(0, lambda: self.update_status("正在生成箱标PDF...", 70))
-            
-            # 生成箱标  
+            # 总是生成箱标  
             case_pdf_path = os.path.join(output_dir, case_name)
             self._generate_case_labels(case_pdf_path)
+            result_files.append(case_pdf_path)
             
             self.root.after(0, lambda: self.update_status("生成完成!", 100))
             
             # 保存结果
-            self.result_files = [box_pdf_path, case_pdf_path]
+            self.result_files = result_files
             self.app_data.generated_files = self.result_files
             self.app_data.output_directory = output_dir
             

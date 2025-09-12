@@ -66,13 +66,14 @@ class AutomatedWorkflow:
         
         return files_by_mode
     
-    def process_single_file(self, excel_file: Path, config: PackagingConfig) -> Dict[str, Any]:
+    def process_single_file(self, excel_file: Path, config: PackagingConfig, skip_box_labels: bool = False) -> Dict[str, Any]:
         """
         处理单个Excel文件
         
         Args:
             excel_file: Excel文件路径
             config: 包装配置参数
+            skip_box_labels: 是否跳过盒标生成
             
         Returns:
             处理结果信息
@@ -104,11 +105,11 @@ class AutomatedWorkflow:
             results = {}
             
             if packaging_mode == 'regular':
-                results = self._generate_regular_labels(generator, processed_data, output_subdir)
+                results = self._generate_regular_labels(generator, processed_data, output_subdir, skip_box_labels)
             elif packaging_mode == 'separate_box':
-                results = self._generate_separate_box_labels(generator, processed_data, output_subdir)
+                results = self._generate_separate_box_labels(generator, processed_data, output_subdir, skip_box_labels)
             elif packaging_mode == 'set_box':
-                results = self._generate_set_box_labels(generator, processed_data, output_subdir)
+                results = self._generate_set_box_labels(generator, processed_data, output_subdir, skip_box_labels)
             
             return {
                 'status': 'success',
@@ -127,60 +128,64 @@ class AutomatedWorkflow:
                 'error': str(e)
             }
     
-    def _generate_regular_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_regular_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, skip_box_labels: bool = False) -> Dict[str, str]:
         """生成常规模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_box_labels.pdf"
+        results = {}
+        
+        # 生成盒标 (除非跳过)
+        if not skip_box_labels:
+            box_label_file = output_dir / f"{data['customer_code']}_box_labels.pdf"
+            generator.generate_box_labels(data, str(box_label_file), template='regular')
+            results['box_labels'] = str(box_label_file)
+        
+        # 总是生成箱标（一盒入箱再两盒入一箱）
         case_label_file = output_dir / f"{data['customer_code']}_case_labels.pdf"
-        
-        # 生成盒标
-        generator.generate_box_labels(data, str(box_label_file), template='regular')
-        
-        # 生成箱标（一盒入箱再两盒入一箱）
         generator.generate_case_labels(data, str(case_label_file), template='regular')
+        results['case_labels'] = str(case_label_file)
         
-        return {
-            'box_labels': str(box_label_file),
-            'case_labels': str(case_label_file)
-        }
+        return results
     
-    def _generate_separate_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_separate_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, skip_box_labels: bool = False) -> Dict[str, str]:
         """生成分盒模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_separate_box_labels.pdf"
+        results = {}
+        
+        # 生成盒标 (除非跳过)
+        if not skip_box_labels:
+            box_label_file = output_dir / f"{data['customer_code']}_separate_box_labels.pdf"
+            generator.generate_box_labels(data, str(box_label_file), template='separate_box')
+            results['box_labels'] = str(box_label_file)
+        
+        # 总是生成箱标（一盒入一小箱 再两小箱入一大箱）
         case_label_file = output_dir / f"{data['customer_code']}_separate_case_labels.pdf"
-        
-        # 生成盒标
-        generator.generate_box_labels(data, str(box_label_file), template='separate_box')
-        
-        # 生成箱标（一盒入一小箱 再两小箱入一大箱）
         generator.generate_case_labels(data, str(case_label_file), template='separate_box')
+        results['case_labels'] = str(case_label_file)
         
-        return {
-            'box_labels': str(box_label_file),
-            'case_labels': str(case_label_file)
-        }
+        return results
     
-    def _generate_set_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_set_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, skip_box_labels: bool = False) -> Dict[str, str]:
         """生成套盒模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_set_box_labels.pdf"
+        results = {}
+        
+        # 生成盒标 (除非跳过)
+        if not skip_box_labels:
+            box_label_file = output_dir / f"{data['customer_code']}_set_box_labels.pdf"
+            generator.generate_box_labels(data, str(box_label_file), template='set_box')
+            results['box_labels'] = str(box_label_file)
+        
+        # 总是生成箱标（六盒为一套 六盒入一小箱 再两套入一大箱）
         case_label_file = output_dir / f"{data['customer_code']}_set_case_labels.pdf"
-        
-        # 生成盒标
-        generator.generate_box_labels(data, str(box_label_file), template='set_box')
-        
-        # 生成箱标（六盒为一套 六盒入一小箱 再两套入一大箱）
         generator.generate_case_labels(data, str(case_label_file), template='set_box')
+        results['case_labels'] = str(case_label_file)
         
-        return {
-            'box_labels': str(box_label_file),
-            'case_labels': str(case_label_file)
-        }
+        return results
     
-    def batch_process_all_templates(self, config: PackagingConfig) -> List[Dict[str, Any]]:
+    def batch_process_all_templates(self, config: PackagingConfig, skip_box_labels: bool = False) -> List[Dict[str, Any]]:
         """
         批量处理所有模板文件
         
         Args:
             config: 包装配置参数
+            skip_box_labels: 是否跳过盒标生成
             
         Returns:
             所有文件的处理结果列表
@@ -192,7 +197,7 @@ class AutomatedWorkflow:
         for mode, files in files_by_mode.items():
             for excel_file in files:
                 print(f"Processing: {excel_file}")
-                result = self.process_single_file(excel_file, config)
+                result = self.process_single_file(excel_file, config, skip_box_labels)
                 results.append(result)
                 
                 if result['status'] == 'success':

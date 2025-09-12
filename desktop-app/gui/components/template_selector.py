@@ -15,6 +15,7 @@ class TemplateSelectorStep(BaseStep):
     
     def __init__(self, parent, app_data, title="选择标签模板"):
         self.template_var = tk.StringVar()
+        self.skip_box_labels_var = tk.BooleanVar()
         super().__init__(parent, app_data, title)
     
     def setup_content(self):
@@ -106,6 +107,22 @@ class TemplateSelectorStep(BaseStep):
             )
             example_label.pack()
         
+        # 标签生成选项
+        options_frame = ttk.LabelFrame(self.content_frame, text="生成选项", padding=15)
+        options_frame.pack(fill=tk.X, pady=(0, 20))
+        
+        # 跳过盒标选项
+        skip_box_checkbox = ttk.Checkbutton(
+            options_frame,
+            text="不生成盒标（默认不生成）",
+            variable=self.skip_box_labels_var,
+            command=self.on_option_change
+        )
+        skip_box_checkbox.pack(anchor=tk.W, pady=5)
+        
+        # 默认不生成盒标
+        self.skip_box_labels_var.set(False)
+        
         # 配置摘要区域
         summary_frame = ttk.LabelFrame(self.content_frame, text="配置摘要", padding=15)
         summary_frame.pack(fill=tk.BOTH, expand=True)
@@ -122,6 +139,7 @@ class TemplateSelectorStep(BaseStep):
         
         # 绑定变量变化事件
         self.template_var.trace_add('write', self.update_summary)
+        self.skip_box_labels_var.trace_add('write', self.update_summary)
         
         # 默认选择第一个模板
         self.template_var.set('regular')
@@ -129,6 +147,11 @@ class TemplateSelectorStep(BaseStep):
     
     def on_template_change(self):
         """模板变化处理"""
+        self.clear_error()
+        self.update_summary()
+    
+    def on_option_change(self):
+        """选项变化处理"""
         self.clear_error()
         self.update_summary()
     
@@ -161,7 +184,13 @@ class TemplateSelectorStep(BaseStep):
             # 模板配置
             template_name = summary['label_template'] if template else "Regular模板（客户编码+主题+序列号）"
             summary_text += f"标签配置:\n"
-            summary_text += f"  盒标模板: {template_name}\n"
+            
+            # 显示是否生成盒标
+            skip_box = self.skip_box_labels_var.get()
+            if skip_box:
+                summary_text += f"  盒标模板: 已跳过（不生成盒标）\n"
+            else:
+                summary_text += f"  盒标模板: {template_name}\n"
             
             # 自动确定箱标模板
             mode = self.app_data.package_mode
@@ -179,8 +208,11 @@ class TemplateSelectorStep(BaseStep):
             # 输出文件
             summary_text += f"输出文件:\n"
             summary_text += f"  文件夹: {summary['output_folder']}/\n"
-            summary_text += f"    ├── {summary['box_label_file']}\n"
-            summary_text += f"    └── {summary['case_label_file']}\n\n"
+            if skip_box:
+                summary_text += f"    └── {summary['case_label_file']} (仅箱标)\n\n"
+            else:
+                summary_text += f"    ├── {summary['box_label_file']}\n"
+                summary_text += f"    └── {summary['case_label_file']}\n\n"
             
             summary_text += f"输出格式: PDF/X (CMYK打印格式)\n"
             summary_text += f"页面尺寸: 90mm × 50mm\n\n"
@@ -219,6 +251,7 @@ class TemplateSelectorStep(BaseStep):
     def save_data(self):
         """保存模板选择到app_data"""
         self.app_data.label_template = self.template_var.get()
+        self.app_data.skip_box_labels = self.skip_box_labels_var.get()
     
     def on_show(self):
         """当步骤显示时调用"""
@@ -230,4 +263,9 @@ class TemplateSelectorStep(BaseStep):
         # 如果已经有数据，恢复选择
         if self.app_data.label_template:
             self.template_var.set(self.app_data.label_template)
-            self.update_summary()
+        
+        # 恢复跳过盒标设置
+        if hasattr(self.app_data, 'skip_box_labels'):
+            self.skip_box_labels_var.set(self.app_data.skip_box_labels)
+        
+        self.update_summary()

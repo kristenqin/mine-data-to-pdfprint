@@ -45,6 +45,9 @@ class AppData:
         # 标签模板: 'regular', 'game'
         self.label_template: Optional[str] = None
         
+        # 标签生成选项
+        self.skip_box_labels: bool = False  # 默认不跳过盒标生成
+        
         # 输出相关
         self.output_directory: Optional[str] = None
         self.generated_files: list = field(default_factory=list)
