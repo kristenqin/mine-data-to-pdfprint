@@ -31,6 +31,9 @@ def cli():
 @click.option('--input', '-i', 'input_file', 
               help='输入Excel文件路径', 
               type=click.Path(exists=True))
+@click.option('--chinese-name', '-c', 
+              help='中文名称（用于文件命名）', 
+              type=str)
 @click.option('--box-quantity', '-b', 
               type=int, default=100,
               help='分盒张数 (默认: 100)')
@@ -46,7 +49,7 @@ def cli():
 @click.option('--output', '-o', 'output_dir', 
               help='输出目录路径', 
               type=click.Path())
-def process(input_file, box_quantity, set_quantity, small_box_capacity, 
+def process(input_file, chinese_name, box_quantity, set_quantity, small_box_capacity, 
            large_box_capacity, output_dir):
     """
     处理单个Excel文件并生成PDF标签
@@ -73,7 +76,7 @@ def process(input_file, box_quantity, set_quantity, small_box_capacity,
             workflow.output_dir = Path(output_dir)
         
         # 处理文件
-        result = workflow.process_single_file(Path(input_file), config)
+        result = workflow.process_single_file(Path(input_file), config, chinese_name)
         
         if result['status'] == 'success':
             click.echo("✅ 处理成功!")

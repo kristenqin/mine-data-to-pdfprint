@@ -45,6 +45,9 @@ class AppData:
         # 标签模板: 'regular', 'game'
         self.label_template: Optional[str] = None
         
+        # 中文名称（用于文件命名）
+        self.chinese_name: Optional[str] = None
+        
         # 输出相关
         self.output_directory: Optional[str] = None
         self.generated_files: list = field(default_factory=list)
@@ -129,6 +132,8 @@ class AppData:
     
     def get_output_file_names(self) -> tuple:
         """生成输出文件名"""
+        from datetime import datetime
+        
         if not self.excel_data:
             return "output_盒标.pdf", "output_箱标.pdf"
         
@@ -136,9 +141,13 @@ class AppData:
         customer = self.excel_data.customer_code or "客户"
         theme = self.excel_data.theme or "订单"
         
-        folder_name = f"{customer}+{theme}+标签"
-        box_label_name = f"{customer}+{theme}+盒标.pdf"
-        case_label_name = f"{customer}+{theme}+箱标.pdf"
+        # 添加中文名称和日期
+        chinese_part = f"_{self.chinese_name}" if self.chinese_name else ""
+        date_part = datetime.now().strftime("_%Y%m%d")
+        
+        folder_name = f"{customer}+{theme}+标签{chinese_part}{date_part}"
+        box_label_name = f"{customer}+{theme}+盒标{chinese_part}{date_part}.pdf"
+        case_label_name = f"{customer}+{theme}+箱标{chinese_part}{date_part}.pdf"
         
         return folder_name, box_label_name, case_label_name
     

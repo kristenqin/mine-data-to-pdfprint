@@ -66,13 +66,14 @@ class AutomatedWorkflow:
         
         return files_by_mode
     
-    def process_single_file(self, excel_file: Path, config: PackagingConfig) -> Dict[str, Any]:
+    def process_single_file(self, excel_file: Path, config: PackagingConfig, chinese_name: Optional[str] = None) -> Dict[str, Any]:
         """
         处理单个Excel文件
         
         Args:
             excel_file: Excel文件路径
             config: 包装配置参数
+            chinese_name: 中文名称（用于文件命名）
             
         Returns:
             处理结果信息
@@ -104,11 +105,11 @@ class AutomatedWorkflow:
             results = {}
             
             if packaging_mode == 'regular':
-                results = self._generate_regular_labels(generator, processed_data, output_subdir)
+                results = self._generate_regular_labels(generator, processed_data, output_subdir, chinese_name)
             elif packaging_mode == 'separate_box':
-                results = self._generate_separate_box_labels(generator, processed_data, output_subdir)
+                results = self._generate_separate_box_labels(generator, processed_data, output_subdir, chinese_name)
             elif packaging_mode == 'set_box':
-                results = self._generate_set_box_labels(generator, processed_data, output_subdir)
+                results = self._generate_set_box_labels(generator, processed_data, output_subdir, chinese_name)
             
             return {
                 'status': 'success',
@@ -127,10 +128,16 @@ class AutomatedWorkflow:
                 'error': str(e)
             }
     
-    def _generate_regular_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_regular_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, chinese_name: Optional[str] = None) -> Dict[str, str]:
         """生成常规模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_box_labels.pdf"
-        case_label_file = output_dir / f"{data['customer_code']}_case_labels.pdf"
+        from datetime import datetime
+        
+        # 生成文件名
+        chinese_part = f"_{chinese_name}" if chinese_name else ""
+        date_part = datetime.now().strftime("_%Y%m%d")
+        
+        box_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_盒标{chinese_part}{date_part}.pdf"
+        case_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_箱标{chinese_part}{date_part}.pdf"
         
         # 生成盒标
         generator.generate_box_labels(data, str(box_label_file), template='regular')
@@ -143,10 +150,16 @@ class AutomatedWorkflow:
             'case_labels': str(case_label_file)
         }
     
-    def _generate_separate_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_separate_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, chinese_name: Optional[str] = None) -> Dict[str, str]:
         """生成分盒模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_separate_box_labels.pdf"
-        case_label_file = output_dir / f"{data['customer_code']}_separate_case_labels.pdf"
+        from datetime import datetime
+        
+        # 生成文件名
+        chinese_part = f"_{chinese_name}" if chinese_name else ""
+        date_part = datetime.now().strftime("_%Y%m%d")
+        
+        box_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_分盒_盒标{chinese_part}{date_part}.pdf"
+        case_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_分盒_箱标{chinese_part}{date_part}.pdf"
         
         # 生成盒标
         generator.generate_box_labels(data, str(box_label_file), template='separate_box')
@@ -159,10 +172,16 @@ class AutomatedWorkflow:
             'case_labels': str(case_label_file)
         }
     
-    def _generate_set_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path) -> Dict[str, str]:
+    def _generate_set_box_labels(self, generator: PDFGenerator, data: Dict, output_dir: Path, chinese_name: Optional[str] = None) -> Dict[str, str]:
         """生成套盒模式标签"""
-        box_label_file = output_dir / f"{data['customer_code']}_set_box_labels.pdf"
-        case_label_file = output_dir / f"{data['customer_code']}_set_case_labels.pdf"
+        from datetime import datetime
+        
+        # 生成文件名
+        chinese_part = f"_{chinese_name}" if chinese_name else ""
+        date_part = datetime.now().strftime("_%Y%m%d")
+        
+        box_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_套盒_盒标{chinese_part}{date_part}.pdf"
+        case_label_file = output_dir / f"{data['customer_code']}_{data.get('theme', 'unknown')}_套盒_箱标{chinese_part}{date_part}.pdf"
         
         # 生成盒标
         generator.generate_box_labels(data, str(box_label_file), template='set_box')

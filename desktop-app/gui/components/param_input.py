@@ -18,6 +18,7 @@ class ParamInputStep(BaseStep):
         self.sheets_per_box_var = tk.IntVar(value=2850)
         self.boxes_per_small_case_var = tk.IntVar(value=4)
         self.small_cases_per_large_case_var = tk.IntVar(value=2)
+        self.chinese_name_var = tk.StringVar(value="")
         
         self.advanced_frame = None
         super().__init__(parent, app_data, title)
@@ -35,6 +36,14 @@ class ParamInputStep(BaseStep):
         # 基础参数区域
         basic_frame = ttk.LabelFrame(self.content_frame, text="基础参数", padding=20)
         basic_frame.pack(fill=tk.X, pady=(0, 20))
+        
+        # 中文名称输入（用于文件命名）
+        chinese_name_container = self.create_param_input(
+            basic_frame,
+            "中文名称:",
+            self.chinese_name_var,
+            "用于PDF文件命名的中文标识（可选）"
+        )
         
         # 每盒张数/每套张数（根据模式动态显示）
         self.sheets_container = self.create_dynamic_sheets_input(
@@ -78,6 +87,7 @@ class ParamInputStep(BaseStep):
         self.sheets_per_box_var.trace_add('write', self.update_preview)
         self.boxes_per_small_case_var.trace_add('write', self.update_preview)
         self.small_cases_per_large_case_var.trace_add('write', self.update_preview)
+        self.chinese_name_var.trace_add('write', self.update_preview)
     
     def create_param_input(self, parent, label_text, var, help_text):
         """创建参数输入控件"""
@@ -88,8 +98,9 @@ class ParamInputStep(BaseStep):
         label = tk.Label(container, text=label_text, width=20, font=("Arial", 10, "bold"))
         label.pack(side=tk.LEFT)
         
-        # 输入框
-        entry = tk.Entry(container, textvariable=var, width=15, font=("Arial", 11))
+        # 输入框（根据变量类型调整宽度）
+        width = 30 if isinstance(var, tk.StringVar) else 15
+        entry = tk.Entry(container, textvariable=var, width=width, font=("Arial", 11))
         entry.pack(side=tk.LEFT, padx=(10, 0))
         
         # 帮助文本
@@ -314,6 +325,16 @@ class ParamInputStep(BaseStep):
                 else:  # set
                     preview_text += f"  • 箱标: {total_small_cases + total_large_cases} 页（分套多级）\n"
                 
+                # 预览文件名格式
+                chinese_name = self.chinese_name_var.get().strip()
+                chinese_part = f"_{chinese_name}" if chinese_name else ""
+                from datetime import datetime
+                date_part = datetime.now().strftime("_%Y%m%d")
+                
+                preview_text += f"\n文件命名格式预览:\n"
+                preview_text += f"  • 盒标文件: {theme}+{start_number}+盒标{chinese_part}{date_part}.pdf\n"
+                preview_text += f"  • 箱标文件: {theme}+{start_number}+箱标{chinese_part}{date_part}.pdf\n"
+                
         except Exception as e:
             preview_text = f"参数预览计算出错: {str(e)}\n\n请检查输入的参数是否为有效数字"
         
@@ -398,6 +419,8 @@ class ParamInputStep(BaseStep):
             boxes_per_small_case=self.boxes_per_small_case_var.get(),
             small_cases_per_large_case=self.small_cases_per_large_case_var.get()
         )
+        # 保存中文名称
+        self.app_data.chinese_name = self.chinese_name_var.get().strip() if self.chinese_name_var.get().strip() else None
     
     def on_show(self):
         """当步骤显示时调用"""
@@ -412,5 +435,9 @@ class ParamInputStep(BaseStep):
             self.sheets_per_box_var.set(params.sheets_per_box)
             self.boxes_per_small_case_var.set(params.boxes_per_small_case)
             self.small_cases_per_large_case_var.set(params.small_cases_per_large_case)
+        
+        # 恢复中文名称
+        if self.app_data.chinese_name:
+            self.chinese_name_var.set(self.app_data.chinese_name)
         
         self.update_preview()
