@@ -100,12 +100,15 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
         additional_inputs: 额外输入值 (可选) {
             'sheets_per_box': int,           # 每盒张数
             'boxes_per_small_case': int,     # 每小箱盒数  
-            'small_cases_per_large_case': int # 每大箱小箱数
+            'small_cases_per_large_case': int, # 每大箱小箱数
+            'cartons_per_set': int,          # 一套分几箱（超重模式专用）
+            'boxes_per_carton': int          # 每箱装几盒（超重模式专用）
         }
         template_mode: 箱标模板模式 {
             'regular_single': 单级常规模式
             'multi_separate': 多级分盒模式 
             'multi_set': 多级分套模式
+            'multi_set_overweight': 多级分套模式(超重)
         }
     
     Returns:
@@ -143,6 +146,24 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
         total_small_cases = total_sets  # 总小箱数=总套数（一套一小箱）
         total_large_cases = math.ceil(total_sets / sets_per_large_case) if sets_per_large_case > 0 else 0
         total_boxes = total_sets * boxes_per_set  # 总盒数
+    elif template_mode == "multi_set_overweight":
+        # 超重套盒模式：一套分几箱，用户直接输入参数
+        cards_per_set = sheets_per_box  # 每套张数（用户输入）
+        boxes_per_set = boxes_per_small_case  # 每套盒数（重用参数）
+        cards_per_box = cards_per_set // boxes_per_set if boxes_per_set > 0 else cards_per_set  # 每盒张数
+        
+        # 超重模式专用参数（用户直接输入）
+        cartons_per_set = additional_inputs.get('cartons_per_set', 3) if additional_inputs else 3  # 一套分几箱
+        boxes_per_carton = additional_inputs.get('boxes_per_carton', 2) if additional_inputs else 2  # 每箱装几盒
+        
+        # 计算总套数和总箱数
+        total_sets = math.ceil(total_cards / cards_per_set) if cards_per_set > 0 else 0
+        total_cartons = total_sets * cartons_per_set  # 总箱数
+        total_boxes = total_sets * boxes_per_set  # 总盒数
+        
+        # 超重模式下没有大小箱之分，只有箱标
+        total_small_cases = total_cartons  
+        total_large_cases = 0  # 超重模式无大箱
     else:
         # 其他模式（包括常规模式）：使用用户输入的每小箱盒数参数
         cards_per_box = sheets_per_box
@@ -327,6 +348,50 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
                 CaseElement(role="carton_no", content=f"{start_set_num}-{end_set_num}"),
                 CaseElement(role="remark", content=customer_code)
             ]))
+            
+    elif template_mode == "multi_set_overweight":
+        # =============================================
+        # 多级分套模式(超重)：只有箱标，一套分几箱，无大小箱标
+        # =============================================
+        
+        # 箱标：超重分套模式
+        for set_idx in range(total_sets):
+            set_num = start_num + set_idx
+            
+            # 计算该套需要几个箱子
+            for carton_idx in range(cartons_per_set):
+                # 计算该箱包含的盒子范围
+                start_box_in_set = carton_idx * boxes_per_carton  # 套内盒子起始索引
+                end_box_in_set = min(start_box_in_set + boxes_per_carton - 1, boxes_per_set - 1)  # 套内盒子结束索引
+                
+                # 该箱实际包含的盒数（最后一箱可能不满）
+                actual_boxes_in_carton = end_box_in_set - start_box_in_set + 1
+                
+                # quantity: 每箱盒数 × 每盒张数
+                carton_quantity = actual_boxes_in_carton * cards_per_box
+                
+                # serial: 父级编号-子级编号范围
+                start_box_serial = f"{serial_prefix}{set_num:05d}-{start_box_in_set + 1:02d}"
+                end_box_serial = f"{serial_prefix}{set_num:05d}-{end_box_in_set + 1:02d}"
+                
+                if start_box_in_set == end_box_in_set:
+                    # 该箱只有一盒
+                    serial_range = f"{start_box_serial}-{start_box_serial}"
+                else:
+                    # 该箱有多盒
+                    serial_range = f"{start_box_serial}-{end_box_serial}"
+                
+                # carton_no: 第几套第几箱
+                carton_no = f"{set_idx + 1}-{carton_idx + 1}"
+                
+                pages.append(CasePage(index=len(pages) + 1, elements=[
+                    CaseElement(role="item", content="Paper Cards"),
+                    CaseElement(role="theme", content=theme),
+                    CaseElement(role="quantity", content=f"{carton_quantity}PCS"),
+                    CaseElement(role="serial_range", content=serial_range),
+                    CaseElement(role="carton_no", content=carton_no),
+                    CaseElement(role="remark", content=customer_code)
+                ]))
     
     # 箱标使用90mm×50mm尺寸 (1mm = 2.834646 points)
     width_mm = 90
@@ -680,11 +745,12 @@ def get_case_test_configurations():
         else:
             excel_category = '其他'
         
-        # 箱标的3种模式
+        # 箱标的4种模式
         case_modes = [
             ('regular_single', '单级常规'),
             ('multi_separate', '多级分盒'),
-            ('multi_set', '多级分套')
+            ('multi_set', '多级分套'),
+            ('multi_set_overweight', '多级分套(超重)')
         ]
         
         for mode_key, mode_name in case_modes:
@@ -698,8 +764,11 @@ def get_case_test_configurations():
                 'template_mode': mode_key,
                 'additional_inputs': {
                     'sheets_per_box': 2850,
-                    'boxes_per_small_case': 4 if mode_key != 'regular_single' else 1,
-                    'small_cases_per_large_case': 2
+                    'boxes_per_small_case': 6 if mode_key in ['multi_set', 'multi_set_overweight'] else (4 if mode_key != 'regular_single' else 1),
+                    'small_cases_per_large_case': 2,
+                    # 超重模式专用参数
+                    'cartons_per_set': 3 if mode_key == 'multi_set_overweight' else None,
+                    'boxes_per_carton': 2 if mode_key == 'multi_set_overweight' else None
                 }
             }
     
