@@ -79,7 +79,7 @@ class CaseSequence:
         self.pad = pad
 
 class CaseStyle:
-    def __init__(self, font_family, font_weight="normal", font_size=12, x_align="left", y_align="top"):
+    def __init__(self, font_family, font_weight="bold", font_size=12, x_align="left", y_align="top"):
         self.font_family = font_family
         self.font_weight = font_weight
         self.font_size = font_size
@@ -370,10 +370,10 @@ def draw_smart_text(canvas, text, x, y, max_width, max_height, font_name, origin
     if text_width <= max_width:
         if align == "center":
             # 获取表格的右侧单元格区域，完整居中
-            # 假设表格总宽度为245点(90mm减去边距)，左列宽度80点
-            table_margin = 5
+            # 表格总宽度使用5mm边距，左列宽度80点
+            table_margin = 14.17  # 5mm边距
             page_width = 255  # 90mm ≈ 255pt  
-            table_width = page_width - 2 * table_margin  # 245pt
+            table_width = page_width - 2 * table_margin  # 减去5mm边距
             label_width = 80
             content_width = table_width - label_width  # 165pt
             content_start_x = table_margin + label_width  # 右侧单元格起始位置
@@ -502,14 +502,14 @@ def render_case_template_to_pdf(template, output_path):
     }
     
     for page in template.pages:
-        # 90mm×50mm尺寸定义 - 填充整个小页面
+        # 90mm×50mm尺寸定义 - 使用5mm页边距
         # 90mm×50mm ≈ 255×142 点
-        # 表格几乎填满整个页面，只留小边距
-        table_margin = 5  # 小边距适应小尺寸
+        # 表格使用5mm页边距（5mm = 14.17点）
+        table_margin = 14.17  # 5mm页边距
         table_x = table_margin
         table_y = table_margin
-        table_width = page_width - 2 * table_margin  # 几乎填满宽度
-        table_height = page_height - 2 * table_margin  # 几乎填满高度
+        table_width = page_width - 2 * table_margin  # 除去左右5mm边距
+        table_height = page_height - 2 * table_margin  # 除去上下5mm边距
         
         # 左列固定宽度80点，右列占剩余空间 (增加宽度避免文字被切断)
         label_width = 80

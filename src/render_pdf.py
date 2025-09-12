@@ -211,14 +211,14 @@ def render_page(c, page, style_set, index=None):
                 value = parts[1].strip()
                 label = parts[0] + ":"
                 label_width = c.stringWidth(label, style.font_family, style.font_size_pt)
-                available_width = page_width - 10 - label_width - 20 - 5  # 左边距-标签宽度-右边距-间距
+                available_width = page_width - 14.17 - label_width - 14.17 - 5  # 5mm边距-标签宽度-5mm边距-间距
                 value_width = c.stringWidth(value, style.font_family, style.font_size_pt)
                 will_wrap = value_width > available_width
             else:
                 will_wrap = False
         else:
             # 常规内容
-            available_width = page_width - 20  # 左右边距
+            available_width = page_width - 28.34  # 左右5mm边距(28.34点)
             content_width = c.stringWidth(content, style.font_family, style.font_size_pt)
             will_wrap = content_width > available_width
         
@@ -266,7 +266,7 @@ def render_page(c, page, style_set, index=None):
                 c.drawString(label_x, adjusted_y, label)
                 
                 # 绘制右对齐的值（使用自动换行）
-                right_margin = 20  # 右边距为20点，是左边距10点的两倍
+                right_margin = 14.17  # 右边距为5mm
                 value_area_width = c._pagesize[0] - label_x - label_width - right_margin - 5  # 5点间距
                 value_x = label_x + label_width + 5
                 text_height, is_wrapped = draw_wrapped_text(c, value, value_x, adjusted_y, value_area_width, 
@@ -278,8 +278,8 @@ def render_page(c, page, style_set, index=None):
                 c.drawString(x_position, adjusted_y, content)
         else:
             # 常规模式或不包含冒号的内容，使用自动换行绘制
-            left_margin = 10
-            right_margin = 10
+            left_margin = 14.17  # 5mm边距
+            right_margin = 14.17  # 5mm边距
             available_width = c._pagesize[0] - left_margin - right_margin
             
             text_x = left_margin
@@ -290,7 +290,7 @@ def render_page(c, page, style_set, index=None):
     c.showPage()
 
 def calculate_x_position(x_align, text_width, page_width):
-    left_margin = 10  # 左页边距，10点约3.5mm
+    left_margin = 14.17  # 左页边距，5mm = 14.17点
     if x_align == "center":
         return (page_width - text_width) / 2
     elif x_align == "left":

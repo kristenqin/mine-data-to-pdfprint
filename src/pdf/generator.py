@@ -30,6 +30,7 @@ class PDFGenerator:
             'CustomTitle',
             parent=self.styles['Heading1'],
             fontSize=16,
+            fontName='Helvetica-Bold',  # 使用粗体字体
             spaceAfter=20,
             alignment=1  # Center alignment
         )
@@ -37,6 +38,7 @@ class PDFGenerator:
             'CustomContent',
             parent=self.styles['Normal'],
             fontSize=12,
+            fontName='Helvetica-Bold',  # 使用粗体字体
             spaceAfter=10
         )
     
@@ -49,7 +51,16 @@ class PDFGenerator:
             output_path: 输出文件路径
             template: 模板类型
         """
-        doc = SimpleDocTemplate(output_path, pagesize=A4)
+        # 设置5mm页边距（5mm = 14.17点）
+        margin_5mm = 14.17
+        doc = SimpleDocTemplate(
+            output_path, 
+            pagesize=A4,
+            topMargin=margin_5mm,
+            bottomMargin=margin_5mm,
+            leftMargin=margin_5mm,
+            rightMargin=margin_5mm
+        )
         story = []
         
         # 标题
@@ -77,7 +88,7 @@ class PDFGenerator:
             ('BACKGROUND', (0, 0), (-1, 0), colors.lightgrey),
             ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),  # 使用粗体字体
             ('FONTSIZE', (0, 0), (-1, -1), 10),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
             ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
@@ -101,7 +112,16 @@ class PDFGenerator:
             output_path: 输出文件路径
             template: 模板类型
         """
-        doc = SimpleDocTemplate(output_path, pagesize=A4)
+        # 设置5mm页边距（5mm = 14.17点）
+        margin_5mm = 14.17
+        doc = SimpleDocTemplate(
+            output_path, 
+            pagesize=A4,
+            topMargin=margin_5mm,
+            bottomMargin=margin_5mm,
+            leftMargin=margin_5mm,
+            rightMargin=margin_5mm
+        )
         story = []
         
         # 标题
@@ -142,7 +162,7 @@ class PDFGenerator:
             ('BACKGROUND', (0, 0), (-1, 0), colors.lightblue),
             ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),  # 使用粗体字体
             ('FONTSIZE', (0, 0), (-1, -1), 10),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
             ('BACKGROUND', (0, 1), (-1, -1), colors.lightcyan),
@@ -175,13 +195,25 @@ class PDFGenerator:
             else:  # 数量太多，显示范围
                 numbers_display = f"{box_numbers[0]} ~ {box_numbers[-1]} (共{len(box_numbers)}个)"
             
-            content.append(Paragraph(f"盒号: {numbers_display}", self.content_style))
+            # 创建加粗段落样式
+            bold_content_style = ParagraphStyle(
+                'BoldContent',
+                parent=self.content_style,
+                fontName='Helvetica-Bold'
+            )
+            content.append(Paragraph(f"盒号: {numbers_display}", bold_content_style))
         
         if template == 'set_box':
             set_numbers = label_ranges.get('set_numbers', [])
             if set_numbers:
                 set_display = ', '.join(set_numbers)
-                content.append(Paragraph(f"套号: {set_display}", self.content_style))
+                # 创建加粗段落样式
+                bold_content_style = ParagraphStyle(
+                    'BoldContent',
+                    parent=self.content_style,
+                    fontName='Helvetica-Bold'
+                )
+                content.append(Paragraph(f"套号: {set_display}", bold_content_style))
         
         return content
     
@@ -194,17 +226,32 @@ class PDFGenerator:
         if template == 'regular':
             content.append(Paragraph("常规包装模式箱标", self.content_style))
             for i in range(data.get('large_box_quantity', 0)):
-                content.append(Paragraph(f"大箱 {i+1}: 包含2个小箱", self.content_style))
+                bold_content_style = ParagraphStyle(
+                'BoldContent',
+                parent=self.content_style,
+                fontName='Helvetica-Bold'
+            )
+            content.append(Paragraph(f"大箱 {i+1}: 包含2个小箱", bold_content_style))
         
         elif template == 'separate_box':
             content.append(Paragraph("分盒包装模式箱标", self.content_style))
             for i in range(data.get('large_box_quantity', 0)):
-                content.append(Paragraph(f"大箱 {i+1}: 包含2个小箱，每小箱1盒", self.content_style))
+                bold_content_style = ParagraphStyle(
+                    'BoldContent',
+                    parent=self.content_style,
+                    fontName='Helvetica-Bold'
+                )
+                content.append(Paragraph(f"大箱 {i+1}: 包含2个小箱，每小箱1盒", bold_content_style))
         
         elif template == 'set_box':
             content.append(Paragraph("套盒包装模式箱标", self.content_style))
             for i in range(data.get('large_box_quantity', 0)):
-                content.append(Paragraph(f"大箱 {i+1}: 包含2套，每套6盒", self.content_style))
+                bold_content_style = ParagraphStyle(
+                    'BoldContent',
+                    parent=self.content_style,
+                    fontName='Helvetica-Bold'
+                )
+                content.append(Paragraph(f"大箱 {i+1}: 包含2套，每套6盒", bold_content_style))
         
         return content
     
