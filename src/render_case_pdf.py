@@ -242,56 +242,63 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
     elif template_mode == "multi_separate":
         # =============================================
         # 多级分盒模式：小箱标(单多级盒) + 大箱标(多多级盒)
-        # 按照新的分盒模式规律生成
+        # 新逻辑：基于每盒张数和每小箱盒数计算
         # =============================================
         
-        # 小箱标: 双层循环，多级格式
-        for large_case_idx in range(total_large_cases):  # 大箱数量循环
-            for small_case_idx in range(small_cases_per_large_case):  # 大箱内小箱数量循环
+        # 计算参数
+        boxes_per_small_case = additional_inputs.get('boxes_per_small_case', 4)  # 每小箱盒数
+        
+        # 小箱标: 双层循环，索引对象是盒子
+        for large_case_idx in range(total_large_cases):  # 大箱循环
+            for small_case_idx in range(small_cases_per_large_case):  # 大箱内小箱循环
                 if large_case_idx * small_cases_per_large_case + small_case_idx >= total_small_cases:
                     break
                 
-                # 父级编号（父级标号与子级编号相同）
-                parent_num = large_case_idx + 1  # 大箱数量-循环递增
-                child_num = small_case_idx + 1   # 小箱数量-循环递增
+                # quantity: 每盒张数 × 每小箱盒数
+                small_quantity = cards_per_box * boxes_per_small_case
                 
-                # quantity: 盒张数 * 每小箱盒数（写死1）
-                small_quantity = cards_per_box * 1  # 每小箱盒数写死为1
-                
-                # serial: 开始号和结束号相同，多级格式
+                # serial: 父级编号-子级编号范围
+                parent_num = large_case_idx + 1  # 大箱编号
                 parent_serial = f"{serial_prefix}{parent_num + start_num - 1:05d}"
-                child_serial = f"{child_num:02d}"
-                multi_serial = f"{parent_serial}-{child_serial}"
                 
-                # carton_no: 双层循环格式
-                carton_no = f"{parent_num}-{child_num}"
+                # 子级编号：盒子编号范围 (每小箱内的盒子编号)
+                # 小箱在大箱内的位置决定其起始盒号
+                boxes_before_this_small_case = small_case_idx * boxes_per_small_case
+                start_box_in_small_case = boxes_before_this_small_case + 1
+                end_box_in_small_case = start_box_in_small_case + boxes_per_small_case - 1
+                
+                start_serial = f"{parent_serial}-{start_box_in_small_case:02d}"
+                end_serial = f"{parent_serial}-{end_box_in_small_case:02d}"
+                
+                # carton_no: 双层循环格式 (大箱号-小箱号)
+                carton_no = f"{large_case_idx + 1}-{small_case_idx + 1}"
                 
                 pages.append(CasePage(index=large_case_idx*small_cases_per_large_case + small_case_idx + 1, elements=[
                     CaseElement(role="item", content="Paper Cards"),
                     CaseElement(role="theme", content=f"{theme} (chip)"),
                     CaseElement(role="quantity", content=f"{small_quantity}PCS"),
-                    CaseElement(role="serial_range", content=f"{multi_serial}-{multi_serial}"),
+                    CaseElement(role="serial_range", content=f"{start_serial}-{end_serial}"),
                     CaseElement(role="carton_no", content=carton_no),
                     CaseElement(role="remark", content=customer_code)
                 ]))
         
-        # 大箱标: 跨范围，多级格式
+        # 大箱标: 跨范围，索引对象是盒子
         for large_case_idx in range(total_large_cases):
-            # quantity: 大箱内小箱数量 * 盒张数 * 每小箱盒数（写死1）
-            large_quantity = small_cases_per_large_case * cards_per_box * 1
+            # quantity: 大箱内小箱数量 × 每盒张数 × 每小箱盒数
+            large_quantity = small_cases_per_large_case * cards_per_box * boxes_per_small_case
             
-            # serial: 开始号和结束号不同（跨范围）
-            current_large_case_num = large_case_idx + 1
-            parent_serial = f"{serial_prefix}{current_large_case_num + start_num - 1:05d}"
+            # serial: 父级编号-子级编号范围 (01到大箱中总盒子数量)
+            parent_num = large_case_idx + 1
+            parent_serial = f"{serial_prefix}{parent_num + start_num - 1:05d}"
             
-            # 开始号: 父级编号-子级编号（01固定开始）
+            # 大箱中总盒子数 = 大箱内小箱数量 × 每小箱盒数
+            total_boxes_in_large_case = small_cases_per_large_case * boxes_per_small_case
+            
             start_serial = f"{parent_serial}-01"
+            end_serial = f"{parent_serial}-{total_boxes_in_large_case:02d}"
             
-            # 结束号: 父级编号-子级编号（大箱内小箱数量最大值）
-            end_serial = f"{parent_serial}-{small_cases_per_large_case:02d}"
-            
-            # carton_no: 当前大箱数
-            carton_no = f"{current_large_case_num}"
+            # carton_no: 简单递增 (大箱号)
+            carton_no = f"{large_case_idx + 1}"
             
             pages.append(CasePage(index=len(pages) + 1, elements=[
                 CaseElement(role="item", content="Paper Cards"),

@@ -172,12 +172,9 @@ class ParamInputStep(BaseStep):
     def update_sheets_label_text(self):
         """根据包装模式更新基础参数标签文本"""
         if hasattr(self, 'sheets_label') and hasattr(self, 'sheets_help_label'):
-            if self.app_data.package_mode in ['set', 'set_overweight']:
-                self.sheets_label.config(text="每套张数:")
-                self.sheets_help_label.config(text="每个套包含的卡片数量")
-            else:
-                self.sheets_label.config(text="每盒张数:")
-                self.sheets_help_label.config(text="每个盒子包含的卡片数量")
+            # 所有模式都使用"每盒张数"
+            self.sheets_label.config(text="每盒张数:")
+            self.sheets_help_label.config(text="每个盒子包含的卡片数量")
     
     def update_boxes_label_text(self):
         """根据包装模式更新高级参数标签文本"""
@@ -243,12 +240,13 @@ class ParamInputStep(BaseStep):
                 # 分盒模式显示所有高级参数
                 self.boxes_container.pack(fill=tk.X, pady=10)
                 self.cases_container.pack(fill=tk.X, pady=10)
-                # 分盒模式：每小箱盒数写死为1，用户不能修改
-                self.boxes_per_small_case_var.set(1)
+                # 分盒模式：允许用户输入每小箱盒数
                 if hasattr(self, 'boxes_entry'):
-                    self.boxes_entry.config(state='readonly', bg='#f0f0f0')
-                    self.boxes_help_label.config(text="分盒模式固定为1盒/小箱", foreground='#999999')
-                # 设置每大箱小箱数默认值
+                    self.boxes_entry.config(state='normal', bg='white')
+                    self.boxes_help_label.config(text="每个小箱包含的盒子数量", foreground='#666666')
+                # 设置默认值
+                if self.boxes_per_small_case_var.get() <= 1:
+                    self.boxes_per_small_case_var.set(4)  # 分盒模式默认4盒/小箱
                 if self.small_cases_per_large_case_var.get() <= 1:
                     self.small_cases_per_large_case_var.set(2)
         
@@ -275,9 +273,10 @@ class ParamInputStep(BaseStep):
                 import math
                 
                 if self.app_data.package_mode == 'set':
-                    # 套盒模式计算
-                    cards_per_set = sheets_per_box  # 每套张数
+                    # 套盒模式计算 - 新逻辑：每盒张数 × 每套盒数 = 每套张数
+                    cards_per_box = sheets_per_box  # 每盒张数
                     boxes_per_set = boxes_per_small_case  # 每套盒数
+                    cards_per_set = cards_per_box * boxes_per_set  # 每套张数 = 每盒张数 × 每套盒数
                     sets_per_large_case = small_cases_per_large_case  # 每大箱套数
                     
                     total_sets = math.ceil(total_sheets / cards_per_set) if cards_per_set > 0 else 0
@@ -285,9 +284,10 @@ class ParamInputStep(BaseStep):
                     total_large_cases = math.ceil(total_sets / sets_per_large_case) if sets_per_large_case > 0 else 0
                     total_boxes = total_sets * boxes_per_set
                 elif self.app_data.package_mode == 'set_overweight':
-                    # 超重套盒模式计算
-                    cards_per_set = sheets_per_box  # 每套张数
+                    # 超重套盒模式计算 - 新逻辑：每盒张数 × 每套盒数 = 每套张数
+                    cards_per_box = sheets_per_box  # 每盒张数
                     boxes_per_set = boxes_per_small_case  # 每套盒数
+                    cards_per_set = cards_per_box * boxes_per_set  # 每套张数 = 每盒张数 × 每套盒数
                     cartons_per_set = self.cartons_per_set_var.get()  # 一套分几箱
                     base_boxes_per_carton = math.ceil(boxes_per_set / cartons_per_set) if cartons_per_set > 0 else 1  # 每箱基础盒数（向上取整）
                     
@@ -311,27 +311,27 @@ class ParamInputStep(BaseStep):
                 preview_text += f"  总卡片数: {total_sheets:,} 张\n\n"
                 
                 preview_text += f"包装参数:\n"
-                if self.app_data.package_mode in ['set', 'set_overweight']:
-                    preview_text += f"  每套张数: {sheets_per_box:,} 张\n"
-                else:
-                    preview_text += f"  每盒张数: {sheets_per_box:,} 张\n"
+                # 所有模式都显示每盒张数
+                preview_text += f"  每盒张数: {sheets_per_box:,} 张\n"
                 
                 if self.app_data.package_mode == 'regular':
                     # 常规模式：显示每小箱盒数和每大箱小箱数
                     preview_text += f"  每小箱盒数: {boxes_per_small_case} 盒\n"
                     preview_text += f"  每大箱小箱数: {small_cases_per_large_case} 小箱\n\n"
                 elif self.app_data.package_mode == 'set':
-                    # 套盒模式：显示用户输入的每套盒数和每大箱套数
+                    # 套盒模式：显示每套盒数、计算的每套张数、每大箱套数
                     preview_text += f"  每套盒数: {boxes_per_small_case} 盒\n"
+                    preview_text += f"  每套张数: {cards_per_set:,} 张 (= {sheets_per_box} × {boxes_per_small_case})\n"
                     preview_text += f"  每大箱套数: {small_cases_per_large_case} 套\n\n"
                 elif self.app_data.package_mode == 'set_overweight':
                     # 超重套盒模式：显示超重专用参数
                     preview_text += f"  每套盒数: {boxes_per_small_case} 盒\n"
+                    preview_text += f"  每套张数: {cards_per_set:,} 张 (= {sheets_per_box} × {boxes_per_small_case})\n"
                     preview_text += f"  一套分几箱: {cartons_per_set} 箱\n"
                     preview_text += f"  每箱基础盒数: {base_boxes_per_carton} 盒（向上取整，最后箱装余数）\n\n"
                 else:
-                    # 分盒模式：显示所有参数（每小箱盒数固定为1）
-                    preview_text += f"  每小箱盒数: 1 盒 (固定)\n"
+                    # 分盒模式：显示所有参数
+                    preview_text += f"  每小箱盒数: {boxes_per_small_case} 盒\n"
                     preview_text += f"  每大箱小箱数: {small_cases_per_large_case} 小箱\n\n"
                 
                 preview_text += f"计算结果:\n"
@@ -438,9 +438,14 @@ class ParamInputStep(BaseStep):
                     self.show_error("每小箱盒数不能超过100")
                     return False
             elif self.app_data.package_mode == 'separate':
-                # 分盒模式：每小箱盒数固定为1，不需要验证
-                if boxes_per_small_case != 1:
-                    self.boxes_per_small_case_var.set(1)  # 强制设为1
+                # 分盒模式：验证每小箱盒数参数
+                if boxes_per_small_case <= 0:
+                    self.show_error("每小箱盒数必须大于0")
+                    return False
+                
+                if boxes_per_small_case > 100:
+                    self.show_error("每小箱盒数不能超过100")
+                    return False
             elif self.app_data.package_mode == 'set':
                 # 套盒模式：验证每套盒数参数
                 if boxes_per_small_case <= 0:
