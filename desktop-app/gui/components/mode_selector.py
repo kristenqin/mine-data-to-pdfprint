@@ -28,9 +28,34 @@ class ModeSelectorStep(BaseStep):
         )
         info_label.pack(pady=(0, 20))
         
-        # 模式选择区域
-        modes_frame = ttk.LabelFrame(self.content_frame, text="包装模式", padding=20)
-        modes_frame.pack(fill=tk.X, pady=(0, 20))
+        # 模式选择区域 - 添加滚动条支持
+        modes_frame = ttk.LabelFrame(self.content_frame, text="包装模式", padding=10)
+        modes_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
+        
+        # 创建可滚动的Canvas和Scrollbar
+        canvas = tk.Canvas(modes_frame, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(modes_frame, orient="vertical", command=canvas.yview)
+        scrollable_frame = ttk.Frame(canvas)
+        
+        scrollable_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+        
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # 绑定鼠标滚轮事件
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)  # Windows
+        canvas.bind_all("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))  # Linux
+        canvas.bind_all("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))   # Linux
+        
+        # 布局Canvas和Scrollbar
+        canvas.pack(side="left", fill="both", expand=True, padx=(10, 0), pady=10)
+        scrollbar.pack(side="right", fill="y", pady=10)
         
         # 模式选项
         modes = [
@@ -51,12 +76,18 @@ class ModeSelectorStep(BaseStep):
                 'title': '套盒模式（多级）',
                 'description': '适用于套装包装，使用多级序列号\n序列号格式：JAW01001-01, JAW01001-02...\n箱标类型：多级分套箱标',
                 'example': '示例：每套6盒，每小箱1套\n序列号 JAW01001-01, JAW01001-02, JAW01001-03...'
+            },
+            {
+                'value': 'set_overweight',
+                'title': '套盒模式（超重）',
+                'description': '适用于超重套装包装，一套分多箱\n序列号格式：JAW01001-01, JAW01001-02...\n箱标类型：超重分套箱标',
+                'example': '示例：每套6盒分3箱，每箱2盒\n箱号：1-1, 1-2, 1-3, 2-1, 2-2, 2-3...'
             }
         ]
         
         for i, mode in enumerate(modes):
-            # 单选按钮和标题
-            mode_frame = ttk.Frame(modes_frame)
+            # 单选按钮和标题 - 使用scrollable_frame作为父容器
+            mode_frame = ttk.Frame(scrollable_frame)
             mode_frame.pack(fill=tk.X, pady=(0, 15))
             
             # 单选按钮
@@ -88,19 +119,19 @@ class ModeSelectorStep(BaseStep):
             
             self.mode_frames[mode['value']] = mode_frame
         
-        # 详细说明区域
+        # 详细说明区域 - 减小高度为滚动区域留出更多空间
         detail_frame = ttk.LabelFrame(self.content_frame, text="模式详细说明", padding=15)
-        detail_frame.pack(fill=tk.BOTH, expand=True)
+        detail_frame.pack(fill=tk.X, pady=(10, 0))
         
         self.detail_text = tk.Text(
             detail_frame,
-            height=8,
+            height=6,
             wrap=tk.WORD,
             state='disabled',
             font=("Arial", 10),
             bg='#f8f8f8'
         )
-        self.detail_text.pack(fill=tk.BOTH, expand=True)
+        self.detail_text.pack(fill=tk.X)
         
         # 绑定变量变化事件
         self.mode_var.trace_add('write', self.update_detail)
@@ -173,7 +204,27 @@ class ModeSelectorStep(BaseStep):
 • 需要设置每盒张数
 • 需要设置每小箱盒数（套装内盒数）
 • 需要设置每大箱小箱数
-• 序列号按套装规则生成"""
+• 序列号按套装规则生成""",
+
+            'set_overweight': """套盒模式（超重）
+
+特点：
+• 专门用于超重套装包装场景
+• 一套需要分成多个箱子包装
+• 序列号格式：主号-盒号（如 JAW01001-01, JAW01001-02）
+• 箱号格式：套号-箱号（如 1-1, 1-2, 1-3）
+• 只生成箱标，无大小箱区别
+
+适用场景：
+• 套装包装重量超限
+• 需要将一套分装到多个箱子
+• 物流运输重量限制
+
+参数要求：
+• 需要设置每套张数
+• 需要设置每套盒数
+• 需要设置一套分几箱（用户判断超重后输入）
+• 需要设置每箱装几盒（用户根据重量限制输入）"""
         }
         
         detail_text = details.get(mode, "")
@@ -191,7 +242,7 @@ class ModeSelectorStep(BaseStep):
             self.show_error("请选择包装模式")
             return False
         
-        if mode not in ['regular', 'separate', 'set']:
+        if mode not in ['regular', 'separate', 'set', 'set_overweight']:
             self.show_error("选择的包装模式无效")
             return False
         

@@ -147,14 +147,13 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
         total_large_cases = math.ceil(total_sets / sets_per_large_case) if sets_per_large_case > 0 else 0
         total_boxes = total_sets * boxes_per_set  # 总盒数
     elif template_mode == "multi_set_overweight":
-        # 超重套盒模式：一套分几箱，用户直接输入参数
+        # 超重套盒模式：一套分几箱，系统自动计算每箱盒数
         cards_per_set = sheets_per_box  # 每套张数（用户输入）
         boxes_per_set = boxes_per_small_case  # 每套盒数（重用参数）
         cards_per_box = cards_per_set // boxes_per_set if boxes_per_set > 0 else cards_per_set  # 每盒张数
         
-        # 超重模式专用参数（用户直接输入）
+        # 超重模式专用参数（用户只输入一套分几箱）
         cartons_per_set = additional_inputs.get('cartons_per_set', 3) if additional_inputs else 3  # 一套分几箱
-        boxes_per_carton = additional_inputs.get('boxes_per_carton', 2) if additional_inputs else 2  # 每箱装几盒
         
         # 计算总套数和总箱数
         total_sets = math.ceil(total_cards / cards_per_set) if cards_per_set > 0 else 0
@@ -358,17 +357,32 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
         for set_idx in range(total_sets):
             set_num = start_num + set_idx
             
-            # 计算该套需要几个箱子
+            # 计算每箱基础盒数（向上取整）
+            base_boxes_per_carton = math.ceil(boxes_per_set / cartons_per_set)
+            
+            # 计算分配策略
+            current_box_idx = 0
+            
             for carton_idx in range(cartons_per_set):
-                # 计算该箱包含的盒子范围
-                start_box_in_set = carton_idx * boxes_per_carton  # 套内盒子起始索引
-                end_box_in_set = min(start_box_in_set + boxes_per_carton - 1, boxes_per_set - 1)  # 套内盒子结束索引
+                # 计算该箱包含的盒子数量
+                if carton_idx == cartons_per_set - 1:
+                    # 最后一箱：装剩余的所有盒子
+                    boxes_in_this_carton = boxes_per_set - current_box_idx
+                else:
+                    # 前面的箱子：按基础盒数装，但不能超过剩余盒数
+                    remaining_boxes = boxes_per_set - current_box_idx
+                    boxes_in_this_carton = min(base_boxes_per_carton, remaining_boxes)
                 
-                # 该箱实际包含的盒数（最后一箱可能不满）
-                actual_boxes_in_carton = end_box_in_set - start_box_in_set + 1
+                # 如果没有盒子了就跳过
+                if boxes_in_this_carton <= 0:
+                    continue
+                
+                # 计算盒子范围
+                start_box_in_set = current_box_idx
+                end_box_in_set = current_box_idx + boxes_in_this_carton - 1
                 
                 # quantity: 每箱盒数 × 每盒张数
-                carton_quantity = actual_boxes_in_carton * cards_per_box
+                carton_quantity = boxes_in_this_carton * cards_per_box
                 
                 # serial: 父级编号-子级编号范围
                 start_box_serial = f"{serial_prefix}{set_num:05d}-{start_box_in_set + 1:02d}"
@@ -392,6 +406,9 @@ def create_case_template_data(excel_variables, additional_inputs=None, template_
                     CaseElement(role="carton_no", content=carton_no),
                     CaseElement(role="remark", content=customer_code)
                 ]))
+                
+                # 更新当前盒子索引
+                current_box_idx += boxes_in_this_carton
     
     # 箱标使用90mm×50mm尺寸 (1mm = 2.834646 points)
     width_mm = 90

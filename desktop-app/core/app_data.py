@@ -15,6 +15,8 @@ class PackageParams:
     sheets_per_box: int = 2850
     boxes_per_small_case: int = 1
     small_cases_per_large_case: int = 2
+    # 超重分套模式专用参数
+    cartons_per_set: Optional[int] = None  # 一套分几箱
 
 
 @dataclass
@@ -36,7 +38,7 @@ class AppData:
         self.excel_file_path: Optional[str] = None
         self.excel_data: Optional[ExcelData] = None
         
-        # 包装模式: 'regular', 'separate', 'set'
+        # 包装模式: 'regular', 'separate', 'set', 'set_overweight'
         self.package_mode: Optional[str] = None
         
         # 包装参数
@@ -65,7 +67,7 @@ class AppData:
     
     def is_package_mode_valid(self) -> bool:
         """检查包装模式是否有效"""
-        return self.package_mode in ['regular', 'separate', 'set']
+        return self.package_mode in ['regular', 'separate', 'set', 'set_overweight']
     
     def is_package_params_valid(self) -> bool:
         """检查包装参数是否有效"""
@@ -80,6 +82,11 @@ class AppData:
         if self.package_mode in ['separate', 'set']:
             if (self.package_params.boxes_per_small_case <= 0 or
                 self.package_params.small_cases_per_large_case <= 0):
+                return False
+        elif self.package_mode == 'set_overweight':
+            # 超重分套模式需要额外验证
+            if (self.package_params.boxes_per_small_case <= 0 or
+                not self.package_params.cartons_per_set or self.package_params.cartons_per_set <= 0):
                 return False
         
         return True
@@ -115,7 +122,8 @@ class AppData:
         mode_names = {
             'regular': '常规模式（单级）',
             'separate': '分盒模式（多级）',
-            'set': '套盒模式（多级）'
+            'set': '套盒模式（多级）',
+            'set_overweight': '套盒模式（超重）'
         }
         return mode_names.get(self.package_mode, '未知模式')
     

@@ -231,11 +231,16 @@ class GenerateResultStep(BaseStep):
                 'package_mode': self.app_data.package_mode
             }
             
+            # 如果是超重模式，添加额外参数
+            if self.app_data.package_mode == 'set_overweight' and self.app_data.package_params.cartons_per_set:
+                additional_inputs['cartons_per_set'] = self.app_data.package_params.cartons_per_set
+            
             # 根据包装模式选择箱标模板
             template_mode_map = {
                 'regular': 'regular_single',
                 'separate': 'multi_separate',
-                'set': 'multi_set'
+                'set': 'multi_set',
+                'set_overweight': 'multi_set_overweight'
             }
             template_mode = template_mode_map.get(self.app_data.package_mode, 'regular_single')
             

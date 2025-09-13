@@ -93,13 +93,13 @@ class PDFLabelGeneratorApp:
         
         # 内容区域
         self.content_frame = ttk.Frame(self.main_frame)
-        self.content_frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 20))
+        self.content_frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
         self.content_frame.columnconfigure(0, weight=1)
         self.content_frame.rowconfigure(0, weight=1)
         
-        # 按钮区域
+        # 按钮区域 - 减小顶部间距，向上调整
         self.button_frame = ttk.Frame(self.main_frame)
-        self.button_frame.grid(row=3, column=0, sticky=(tk.W, tk.E))
+        self.button_frame.grid(row=3, column=0, sticky=(tk.W, tk.E), pady=(5, 0))
         
         # 按钮
         self.prev_button = ttk.Button(

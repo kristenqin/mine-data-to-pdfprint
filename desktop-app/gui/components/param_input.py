@@ -18,8 +18,11 @@ class ParamInputStep(BaseStep):
         self.sheets_per_box_var = tk.IntVar(value=2850)
         self.boxes_per_small_case_var = tk.IntVar(value=4)
         self.small_cases_per_large_case_var = tk.IntVar(value=2)
+        # 超重模式专用变量
+        self.cartons_per_set_var = tk.IntVar(value=3)
         
         self.advanced_frame = None
+        self.overweight_frame = None
         super().__init__(parent, app_data, title)
     
     def setup_content(self):
@@ -60,12 +63,23 @@ class ParamInputStep(BaseStep):
             "每个大箱包含的小箱数量"
         )
         
+        # 超重模式专用参数区域 - 在预览前面定义但不显示
+        self.overweight_frame = ttk.LabelFrame(self.content_frame, text="超重模式参数", padding=20)
+        
+        # 一套分几箱
+        self.cartons_container = self.create_param_input(
+            self.overweight_frame,
+            "一套分几箱:",
+            self.cartons_per_set_var,
+            "用户判断超重后，一套需要分成几个箱子（系统自动计算每箱盒数）"
+        )
+        
         # 计算预览区域
-        preview_frame = ttk.LabelFrame(self.content_frame, text="参数预览", padding=15)
-        preview_frame.pack(fill=tk.BOTH, expand=True)
+        self.preview_frame = ttk.LabelFrame(self.content_frame, text="参数预览", padding=15)
+        self.preview_frame.pack(fill=tk.BOTH, expand=True)
         
         self.preview_text = tk.Text(
-            preview_frame,
+            self.preview_frame,
             height=8,
             wrap=tk.WORD,
             state='disabled',
@@ -78,6 +92,10 @@ class ParamInputStep(BaseStep):
         self.sheets_per_box_var.trace_add('write', self.update_preview)
         self.boxes_per_small_case_var.trace_add('write', self.update_preview)
         self.small_cases_per_large_case_var.trace_add('write', self.update_preview)
+        self.cartons_per_set_var.trace_add('write', self.update_preview)
+        
+        # 初始化预览
+        self.update_preview()
     
     def create_param_input(self, parent, label_text, var, help_text):
         """创建参数输入控件"""
@@ -154,7 +172,7 @@ class ParamInputStep(BaseStep):
     def update_sheets_label_text(self):
         """根据包装模式更新基础参数标签文本"""
         if hasattr(self, 'sheets_label') and hasattr(self, 'sheets_help_label'):
-            if self.app_data.package_mode == 'set':
+            if self.app_data.package_mode in ['set', 'set_overweight']:
                 self.sheets_label.config(text="每套张数:")
                 self.sheets_help_label.config(text="每个套包含的卡片数量")
             else:
@@ -164,7 +182,7 @@ class ParamInputStep(BaseStep):
     def update_boxes_label_text(self):
         """根据包装模式更新高级参数标签文本"""
         if hasattr(self, 'boxes_label') and hasattr(self, 'boxes_help_label'):
-            if self.app_data.package_mode == 'set':
+            if self.app_data.package_mode in ['set', 'set_overweight']:
                 self.boxes_label.config(text="每套盒数:")
                 self.boxes_help_label.config(text="每个套包含的盒子数量")
             else:
@@ -174,6 +192,11 @@ class ParamInputStep(BaseStep):
     def update_advanced_params_visibility(self):
         """根据包装模式更新高级参数可见性"""
         if hasattr(self, 'advanced_frame') and self.app_data.package_mode:
+            # 先隐藏所有高级参数区域
+            if hasattr(self, 'overweight_frame'):
+                self.overweight_frame.pack_forget()
+            
+            # 根据模式显示对应的参数区域
             if self.app_data.package_mode == 'regular':
                 # 常规模式：显示"每小箱盒数"和"每大箱小箱数"，允许用户输入每小箱盒数
                 self.boxes_container.pack(fill=tk.X, pady=10)
@@ -200,6 +223,22 @@ class ParamInputStep(BaseStep):
                     self.boxes_per_small_case_var.set(6)  # 每套默认6盒
                 if self.small_cases_per_large_case_var.get() <= 1:
                     self.small_cases_per_large_case_var.set(2)  # 每大箱默认2套
+            elif self.app_data.package_mode == 'set_overweight':
+                # 超重套盒模式：只显示"每套盒数"和超重专用参数，不显示"每大箱小箱数"
+                self.boxes_container.pack(fill=tk.X, pady=10)
+                # 隐藏"每大箱小箱数"参数（超重模式无大小箱概念）
+                self.cases_container.pack_forget()
+                # 显示超重模式参数区域 - 在预览前面
+                self.overweight_frame.pack(fill=tk.X, pady=(0, 20), before=self.preview_frame)
+                # 恢复输入框为可编辑状态
+                if hasattr(self, 'boxes_entry'):
+                    self.boxes_entry.config(state='normal', bg='white')
+                    self.boxes_help_label.config(text="每个套包含的盒子数量", foreground='#666666')
+                # 设置默认值
+                if self.boxes_per_small_case_var.get() <= 1:
+                    self.boxes_per_small_case_var.set(6)  # 每套默认6盒
+                if self.cartons_per_set_var.get() <= 1:
+                    self.cartons_per_set_var.set(2)  # 默认一套分2箱
             else:
                 # 分盒模式显示所有高级参数
                 self.boxes_container.pack(fill=tk.X, pady=10)
@@ -245,6 +284,18 @@ class ParamInputStep(BaseStep):
                     total_small_cases = total_sets  # 一套=一小箱
                     total_large_cases = math.ceil(total_sets / sets_per_large_case) if sets_per_large_case > 0 else 0
                     total_boxes = total_sets * boxes_per_set
+                elif self.app_data.package_mode == 'set_overweight':
+                    # 超重套盒模式计算
+                    cards_per_set = sheets_per_box  # 每套张数
+                    boxes_per_set = boxes_per_small_case  # 每套盒数
+                    cartons_per_set = self.cartons_per_set_var.get()  # 一套分几箱
+                    base_boxes_per_carton = math.ceil(boxes_per_set / cartons_per_set) if cartons_per_set > 0 else 1  # 每箱基础盒数（向上取整）
+                    
+                    total_sets = math.ceil(total_sheets / cards_per_set) if cards_per_set > 0 else 0
+                    total_cartons = total_sets * cartons_per_set  # 总箱数
+                    total_boxes = total_sets * boxes_per_set  # 总盒数
+                    total_small_cases = total_cartons  # 超重模式只有箱标
+                    total_large_cases = 0  # 无大箱
                 else:
                     # 其他模式原逻辑
                     total_boxes = math.ceil(total_sheets / sheets_per_box) if sheets_per_box > 0 else 0
@@ -260,7 +311,7 @@ class ParamInputStep(BaseStep):
                 preview_text += f"  总卡片数: {total_sheets:,} 张\n\n"
                 
                 preview_text += f"包装参数:\n"
-                if self.app_data.package_mode == 'set':
+                if self.app_data.package_mode in ['set', 'set_overweight']:
                     preview_text += f"  每套张数: {sheets_per_box:,} 张\n"
                 else:
                     preview_text += f"  每盒张数: {sheets_per_box:,} 张\n"
@@ -273,6 +324,11 @@ class ParamInputStep(BaseStep):
                     # 套盒模式：显示用户输入的每套盒数和每大箱套数
                     preview_text += f"  每套盒数: {boxes_per_small_case} 盒\n"
                     preview_text += f"  每大箱套数: {small_cases_per_large_case} 套\n\n"
+                elif self.app_data.package_mode == 'set_overweight':
+                    # 超重套盒模式：显示超重专用参数
+                    preview_text += f"  每套盒数: {boxes_per_small_case} 盒\n"
+                    preview_text += f"  一套分几箱: {cartons_per_set} 箱\n"
+                    preview_text += f"  每箱基础盒数: {base_boxes_per_carton} 盒（向上取整，最后箱装余数）\n\n"
                 else:
                     # 分盒模式：显示所有参数（每小箱盒数固定为1）
                     preview_text += f"  每小箱盒数: 1 盒 (固定)\n"
@@ -289,6 +345,10 @@ class ParamInputStep(BaseStep):
                     # 套盒模式：显示套数和大箱数
                     preview_text += f"  总套数: {total_small_cases} 套\n"
                     preview_text += f"  总大箱数: {total_large_cases} 大箱\n\n"
+                elif self.app_data.package_mode == 'set_overweight':
+                    # 超重套盒模式：显示套数和总箱数
+                    preview_text += f"  总套数: {total_sets} 套\n"
+                    preview_text += f"  总箱数: {total_cartons} 箱\n\n"
                 else:
                     # 分盒模式：显示所有计算结果
                     preview_text += f"  总小箱数: {total_small_cases} 小箱\n"
@@ -301,6 +361,10 @@ class ParamInputStep(BaseStep):
                     preview_text += f"  单级格式: {start_number}, {self.get_next_serial(start_number)}, {self.get_next_serial(start_number, 2)}...\n"
                 elif self.app_data.package_mode == 'set':
                     preview_text += f"  套盒格式: {start_number}-01到{start_number}-{boxes_per_small_case:02d}, {self.get_next_serial(start_number)}-01到{self.get_next_serial(start_number)}-{boxes_per_small_case:02d}...\n"
+                elif self.app_data.package_mode == 'set_overweight':
+                    last_box_count = boxes_per_set - base_boxes_per_carton if cartons_per_set == 2 else 1
+                    preview_text += f"  超重套盒格式: {start_number}-01到{start_number}-{base_boxes_per_carton:02d}, {start_number}-{base_boxes_per_carton+1:02d}到{start_number}-{base_boxes_per_carton+last_box_count:02d}...\n"
+                    preview_text += f"  箱号格式: 1-1, 1-2, 2-1, 2-2...\n"
                 else:
                     preview_text += f"  多级格式: {start_number}-01, {start_number}-02, {self.get_next_serial(start_number)}-01...\n"
                 
@@ -311,8 +375,10 @@ class ParamInputStep(BaseStep):
                     preview_text += f"  • 箱标: {total_small_cases + total_large_cases} 页（常规单级：{total_small_cases}小箱+{total_large_cases}大箱）\n"
                 elif self.app_data.package_mode == 'separate':
                     preview_text += f"  • 箱标: {total_small_cases + total_large_cases} 页（分盒多级）\n"
-                else:  # set
+                elif self.app_data.package_mode == 'set':
                     preview_text += f"  • 箱标: {total_small_cases + total_large_cases} 页（分套多级）\n"
+                else:  # set_overweight
+                    preview_text += f"  • 箱标: {total_cartons} 页（超重分套）\n"
                 
         except Exception as e:
             preview_text = f"参数预览计算出错: {str(e)}\n\n请检查输入的参数是否为有效数字"
@@ -384,6 +450,28 @@ class ParamInputStep(BaseStep):
                 if boxes_per_small_case > 100:
                     self.show_error("每套盒数不能超过100")
                     return False
+            elif self.app_data.package_mode == 'set_overweight':
+                # 超重套盒模式：验证所有参数
+                if boxes_per_small_case <= 0:
+                    self.show_error("每套盒数必须大于0")
+                    return False
+                
+                if boxes_per_small_case > 100:
+                    self.show_error("每套盒数不能超过100")
+                    return False
+                
+                cartons_per_set = self.cartons_per_set_var.get()
+                if cartons_per_set <= 0:
+                    self.show_error("一套分几箱必须大于0")
+                    return False
+                
+                if cartons_per_set > 50:
+                    self.show_error("一套分几箱不能超过50")
+                    return False
+                
+                if cartons_per_set > boxes_per_small_case:
+                    self.show_error("一套分几箱不能超过每套盒数")
+                    return False
             
             return True
             
@@ -393,11 +481,17 @@ class ParamInputStep(BaseStep):
     
     def save_data(self):
         """保存参数数据到app_data"""
-        self.app_data.package_params = PackageParams(
+        params = PackageParams(
             sheets_per_box=self.sheets_per_box_var.get(),
             boxes_per_small_case=self.boxes_per_small_case_var.get(),
             small_cases_per_large_case=self.small_cases_per_large_case_var.get()
         )
+        
+        # 如果是超重模式，保存额外参数
+        if self.app_data.package_mode == 'set_overweight':
+            params.cartons_per_set = self.cartons_per_set_var.get()
+        
+        self.app_data.package_params = params
     
     def on_show(self):
         """当步骤显示时调用"""
@@ -412,5 +506,9 @@ class ParamInputStep(BaseStep):
             self.sheets_per_box_var.set(params.sheets_per_box)
             self.boxes_per_small_case_var.set(params.boxes_per_small_case)
             self.small_cases_per_large_case_var.set(params.small_cases_per_large_case)
+            
+            # 恢复超重模式参数
+            if params.cartons_per_set is not None:
+                self.cartons_per_set_var.set(params.cartons_per_set)
         
         self.update_preview()
