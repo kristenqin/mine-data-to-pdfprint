@@ -424,29 +424,39 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
             cards_per_box = additional_inputs.get('sheets_per_box', total_cards) if additional_inputs else total_cards
             
             if box_info.get('is_separate_mode', False):
-                # 分盒模式：主级编号使用大箱数量循环，子级编号按大箱内小箱循环
+                # 分盒模式：为每个盒子生成盒标，序列号格式为"大箱编号-盒子编号"
                 large_case_num = start_num
+                box_count = 0
+                
                 for large_case_idx in range(box_info['total_large_cases']):
-                    for small_case_in_large in range(box_info['small_cases_per_large_case']):
-                        # 检查是否超出总小箱数
-                        if large_case_idx * box_info['small_cases_per_large_case'] + small_case_in_large >= box_info['total_small_cases']:
-                            break
-                        
-                        # 主级编号：大箱编号（大箱数量循环）
-                        # 子级编号：大箱内小箱编号（01, 02, ...）
+                    # 计算当前大箱包含的盒子数量
+                    boxes_per_large_case = box_info['small_cases_per_large_case'] * box_info['boxes_per_small_case']
+                    remaining_boxes = box_info['total_boxes'] - box_count
+                    boxes_in_this_large_case = min(boxes_per_large_case, remaining_boxes)
+                    
+                    # 为大箱中的每个盒子生成盒标
+                    for box_in_large_case in range(boxes_in_this_large_case):
+                        # 主级编号：大箱编号
+                        # 子级编号：盒子在大箱中的编号（01, 02, 03...）
                         main_serial = f"{serial_prefix}{large_case_num:05d}"
-                        sub_serial = f"{small_case_in_large + 1:02d}"
-                        box_serial = f"{main_serial}-{sub_serial}"  # JAW01001-01, JAW01001-02
+                        sub_serial = f"{box_in_large_case + 1:02d}"
+                        box_serial = f"{main_serial}-{sub_serial}"  # JAW01001-01, JAW01001-02, JAW01001-03...
                         
                         pages.append(Page(index=page_index, elements=[
                             Element(role="game_title", content=f"Game title: {theme}"),        # Game title: JAWS
-                            Element(role="ticket_count", content=f"Ticket count: {cards_per_box}"), # Ticket count: 3780
+                            Element(role="ticket_count", content=f"Ticket count: {cards_per_box}"), # Ticket count: 每盒张数
                             Element(role="serial_number", content=f"Serial: {box_serial}")     # Serial: JAW01001-01
                         ]))
                         
                         page_index += 1
+                        box_count += 1
+                        
+                        if box_count >= box_info['total_boxes']:
+                            break
                     
                     large_case_num += 1
+                    if box_count >= box_info['total_boxes']:
+                        break
             else:
                 # 常规多级模式：按小箱逐一生成盒标
                 for case_idx in range(box_info['total_small_cases']):
@@ -518,19 +528,23 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
             boxes_generated = 0
             
             if box_info.get('is_separate_mode', False):
-                # 分盒模式：主级编号使用大箱数量循环，子级编号按大箱内小箱循环
+                # 分盒模式：为每个盒子生成盒标，序列号格式为"大箱编号-盒子编号"
                 large_case_num = start_num
+                box_count = 0
+                
                 for large_case_idx in range(box_info['total_large_cases']):
-                    for small_case_in_large in range(box_info['small_cases_per_large_case']):
-                        # 检查是否超出总小箱数
-                        if large_case_idx * box_info['small_cases_per_large_case'] + small_case_in_large >= box_info['total_small_cases']:
-                            break
-                        
-                        # 主级编号：大箱编号（大箱数量循环）
-                        # 子级编号：大箱内小箱编号（01, 02, ...）
+                    # 计算当前大箱包含的盒子数量
+                    boxes_per_large_case = box_info['small_cases_per_large_case'] * box_info['boxes_per_small_case']
+                    remaining_boxes = box_info['total_boxes'] - box_count
+                    boxes_in_this_large_case = min(boxes_per_large_case, remaining_boxes)
+                    
+                    # 为大箱中的每个盒子生成盒标
+                    for box_in_large_case in range(boxes_in_this_large_case):
+                        # 主级编号：大箱编号
+                        # 子级编号：盒子在大箱中的编号（01, 02, 03...）
                         main_serial = f"{serial_prefix}{large_case_num:05d}"
-                        sub_serial = f"{small_case_in_large + 1:02d}"
-                        box_serial = f"{main_serial}-{sub_serial}"  # JAW01001-01, JAW01001-02
+                        sub_serial = f"{box_in_large_case + 1:02d}"
+                        box_serial = f"{main_serial}-{sub_serial}"  # JAW01001-01, JAW01001-02, JAW01001-03...
                         
                         pages.append(Page(index=page_index, elements=[
                             Element(role="theme_info", content=theme),          # JAWS
@@ -538,8 +552,14 @@ def create_template_data(excel_variables, additional_inputs=None, template_mode=
                         ]))
                         
                         page_index += 1
+                        box_count += 1
+                        
+                        if box_count >= box_info['total_boxes']:
+                            break
                     
                     large_case_num += 1
+                    if box_count >= box_info['total_boxes']:
+                        break
             else:
                 # 常规多级模式：按小箱逐一生成盒标
                 for case_idx in range(box_info['total_small_cases']):
